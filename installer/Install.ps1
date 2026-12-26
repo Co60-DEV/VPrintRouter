@@ -168,9 +168,34 @@ try {
     New-Item -ItemType Directory -Force $spoolDriversDir | Out-Null
     Get-ChildItem -Path $spoolDriversDir -Filter 'vprinter*' -File -ErrorAction SilentlyContinue | ForEach-Object {
         $file = $_
+        $removed = $false
+        $lastError = $null
         for ($attempt = 1; $attempt -le 40; $attempt++) {
-            try { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop; break } catch {
-                if ($attempt -lt 40) { Start-Sleep -Milliseconds 250 } else { Write-Warning "Could not remove stale spool file '$($file.FullName)': $($_.Exception.Message)" }
+            try { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop; $removed = $true; break } catch {
+                $lastError = $_
+                if ($attempt -lt 40) { Start-Sleep -Milliseconds 250 }
+            }
+        }
+        if (-not $removed) {
+            $scheduled = $false
+            try {
+                if (-not ('VPrintPendingFileDelete' -as [type])) {
+                    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class VPrintPendingFileDelete {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool MoveFileEx(string existingFileName, string newFileName, int flags);
+    public static bool DeleteOnReboot(string path) { return MoveFileEx(path, null, 4); }
+}
+'@
+                }
+                $scheduled = [VPrintPendingFileDelete]::DeleteOnReboot($file.FullName)
+            } catch { }
+            if ($scheduled) {
+                Write-Warning "Stale spool file '$($file.FullName)' is locked by another process and will be removed after the next Windows restart."
+            } else {
+                Write-Warning "Could not remove stale spool file '$($file.FullName)': $($lastError.Exception.Message)"
             }
         }
     }

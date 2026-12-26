@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.ServiceProcess;
 using System.Text;
 using Microsoft.Win32;
@@ -235,8 +236,14 @@ if ($p.DriverName -ne $env:VPRINT_DRIVER) { throw ""Принтер создан 
             StopSpooler();
             try
             {
-                RemovePrinterDriver();
-                Log("  Драйвер «" + SetupInfo.DriverName + "» и его файлы удалены.");
+                if (RemovePrinterDriver())
+                {
+                    Log("  Драйвер «" + SetupInfo.DriverName + "» и его файлы удалены.");
+                }
+                else
+                {
+                    Log("  Драйвер «" + SetupInfo.DriverName + "» удалён; занятые файлы помечены для удаления после перезагрузки Windows.");
+                }
             }
             catch (Exception ex)
             {
@@ -525,48 +532,216 @@ if ($p.DriverName -ne $env:VPRINT_DRIVER) { throw ""Принтер создан 
         }
     }
 
-    /// <summary>Removes the custom driver key and its spool files. Call with the spooler stopped.</summary>
-    private static void RemovePrinterDriver()
+    /// <summary>Removes the custom driver key and its spool files. Call with the spooler stopped.
+    /// Returns false when a locked spool file was scheduled for deletion on the next reboot.</summary>
+    private static bool RemovePrinterDriver()
     {
         using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
         using (var drivers = hklm.OpenSubKey(SetupInfo.DriversRegistryPath, writable: true))
         {
             drivers?.DeleteSubKeyTree(SetupInfo.DriverName, false);
         }
-        DeleteDriverSpoolFiles();
+        return DeleteDriverSpoolFiles();
     }
 
-    /// <summary>Deletes vprinter* files (GPD, pipeline config and compiled .BUD cache) from the x64 spool directory.</summary>
-    private static void DeleteDriverSpoolFiles()
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RmUniqueProcess
+    {
+        public int ProcessId;
+        public System.Runtime.InteropServices.ComTypes.FILETIME ProcessStartTime;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct RmProcessInfo
+    {
+        public RmUniqueProcess Process;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
+        public string AppName;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
+        public string ServiceShortName;
+
+        public int ApplicationType;
+        public uint AppStatus;
+        public uint TSSessionId;
+
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool Restartable;
+    }
+
+    private const int MoveFileDelayUntilReboot = 0x4;
+    private const int ErrorMoreData = 234;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool MoveFileEx(string existingFileName, string? newFileName, int flags);
+
+    [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+    private static extern int RmStartSession(out uint sessionHandle, int sessionFlags, string sessionKey);
+
+    [DllImport("rstrtmgr.dll")]
+    private static extern int RmEndSession(uint sessionHandle);
+
+    [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+    private static extern int RmRegisterResources(
+        uint sessionHandle,
+        uint fileCount,
+        string[] fileNames,
+        uint applicationCount,
+        IntPtr applications,
+        uint serviceCount,
+        IntPtr serviceNames);
+
+    [DllImport("rstrtmgr.dll")]
+    private static extern int RmGetList(
+        uint sessionHandle,
+        out uint processesNeeded,
+        ref uint processCount,
+        [In, Out] RmProcessInfo[]? processInfo,
+        ref uint rebootReasons);
+
+    /// <summary>Returns process IDs that currently hold an open handle to the file (Restart Manager).</summary>
+    private static List<int> GetLockingProcessIds(string path)
+    {
+        var result = new List<int>();
+        uint session;
+        try
+        {
+            if (RmStartSession(out session, 0, Guid.NewGuid().ToString("N")) != 0)
+            {
+                return result;
+            }
+        }
+        catch
+        {
+            return result;
+        }
+
+        try
+        {
+            if (RmRegisterResources(session, 1, new[] { path }, 0, IntPtr.Zero, 0, IntPtr.Zero) != 0)
+            {
+                return result;
+            }
+
+            uint needed = 0;
+            uint count = 0;
+            uint reasons = 0;
+            var rc = RmGetList(session, out needed, ref count, null, ref reasons);
+            if (rc != ErrorMoreData || needed == 0)
+            {
+                return result;
+            }
+
+            count = needed;
+            var info = new RmProcessInfo[count];
+            rc = RmGetList(session, out needed, ref count, info, ref reasons);
+            if (rc == 0)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    result.Add(info[i].Process.ProcessId);
+                }
+            }
+        }
+        catch
+        {
+            // Restart Manager is only an additional fallback; ignore failures.
+        }
+        finally
+        {
+            RmEndSession(session);
+        }
+
+        return result;
+    }
+
+    /// <summary>Deletes vprinter* files (GPD, pipeline config and compiled .BUD cache) from the x64 spool directory.
+    /// Returns false if a file could not be deleted now and was scheduled for deletion on reboot.</summary>
+    private static bool DeleteDriverSpoolFiles()
     {
         if (!Directory.Exists(SetupInfo.SpoolDriversDir))
         {
-            return;
+            return true;
         }
 
         foreach (var file in Directory.EnumerateFiles(SetupInfo.SpoolDriversDir, "vprinter*"))
         {
             // The spooler or a filter host may release the compiled .BUD cache with a short delay.
-            for (var attempt = 1; attempt <= 40; attempt++)
+            if (TryDeleteSpoolFile(file, attempts: 20))
+            {
+                continue;
+            }
+
+            // WMI Provider Host (WmiPrvSE.exe) may keep vprinter.BUD open after printer management
+            // queries (Get-Printer, Get-PrintConfiguration, Windows Settings). It restarts on demand,
+            // so stop only that process and retry the delete.
+            foreach (var pid in GetLockingProcessIds(file))
             {
                 try
                 {
-                    File.Delete(file);
-                    break;
+                    using var process = Process.GetProcessById(pid);
+                    if (string.Equals(process.ProcessName, "WmiPrvSE", StringComparison.OrdinalIgnoreCase))
+                    {
+                        process.Kill();
+                        process.WaitForExit(3000);
+                    }
                 }
-                catch (Exception ex)
+                catch
                 {
-                    if (attempt < 40)
-                    {
-                        Thread.Sleep(250);
-                    }
-                    else
-                    {
-                        SetupLog.Write("  Предупреждение: не удалось удалить файл драйвера " + file + ": " + ex.Message);
-                    }
+                    // The process may have exited or be inaccessible; the retry below will tell.
+                }
+            }
+
+            if (TryDeleteSpoolFile(file, attempts: 20))
+            {
+                continue;
+            }
+
+            // Last resort: remove the locked file on the next reboot instead of leaving it behind silently.
+            if (MoveFileEx(file, null, MoveFileDelayUntilReboot))
+            {
+                SetupLog.Write("  Файл драйвера " + file + " занят другим процессом и будет удалён после перезагрузки Windows.");
+            }
+            else
+            {
+                SetupLog.Write("  Предупреждение: не удалось удалить файл драйвера " + file + ": " +
+                    new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message);
+            }
+        }
+
+        return !Directory.EnumerateFiles(SetupInfo.SpoolDriversDir, "vprinter*").Any();
+    }
+
+    private static bool TryDeleteSpoolFile(string file, int attempts)
+    {
+        Exception? lastError = null;
+        for (var attempt = 1; attempt <= attempts; attempt++)
+        {
+            try
+            {
+                if (!File.Exists(file))
+                {
+                    return true;
+                }
+                File.Delete(file);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                lastError = ex;
+                if (attempt < attempts)
+                {
+                    Thread.Sleep(250);
                 }
             }
         }
+
+        if (lastError != null && attempts > 1)
+        {
+            SetupLog.Write("  Не удалось удалить " + file + " с попытки " + attempts + ": " + lastError.Message);
+        }
+        return !File.Exists(file);
     }
 
     private void RegisterMonitor(string payloadDll)
