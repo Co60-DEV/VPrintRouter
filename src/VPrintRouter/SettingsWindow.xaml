@@ -1,0 +1,684 @@
+<Window x:Class="VPrintRouter.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="VPrint Router — Настройки"
+        Width="740"
+        Height="900"
+        MinHeight="620"
+        MaxHeight="960"
+        SizeToContent="Manual"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        FontFamily="Segoe UI"
+        AutomationProperties.AutomationId="SettingsWindow"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/VPrintRouter;component/Themes/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid Margin="24">
+        <Border CornerRadius="18" Background="{DynamicResource WindowBg}"
+                BorderBrush="{DynamicResource WindowBorder}" BorderThickness="1">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Opacity="0.5" Color="#000000" />
+            </Border.Effect>
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Height="4" CornerRadius="18,18,0,0">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#FF6366F1" Offset="0" />
+                            <GradientStop Color="#FF22D3EE" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+
+                <Grid Grid.Row="1" Margin="24,16,18,10" Background="Transparent"
+                      MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Width="44" Height="44" CornerRadius="12">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#FF6366F1" Offset="0" />
+                                <GradientStop Color="#FF4338CA" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                                   Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center">
+                        <TextBlock Text="Настройки" FontSize="19" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="Принтер по умолчанию, принтеры в меню, таймер автопечати и оформление"
+                                   FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" />
+                    </StackPanel>
+
+                    <Button x:Name="CloseIconButton" Grid.Column="2" Style="{StaticResource IconButton}"
+                            Click="Close_Click" ToolTip="Закрыть" VerticalAlignment="Top"
+                            AutomationProperties.AutomationId="CloseSettingsIconButton">
+                        <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="12" />
+                    </Button>
+                </Grid>
+
+                <ScrollViewer x:Name="SettingsScrollViewer" Grid.Row="2" Margin="24,4,8,0"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Focusable="False" PanningMode="VerticalOnly">
+                    <StackPanel Margin="0,0,14,0">
+                        <!-- Default printer -->
+                        <TextBlock Text="ПРИНТЕР ПО УМОЛЧАНИЮ" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="Если не выбрать другой принтер, задание автоматически уйдёт на этот принтер. Здесь перечислены только принтеры, отмеченные в блоке «Показываются в меню» ниже."
+                                   FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                                   Margin="0,5,0,0" />
+
+                        <Border Background="{DynamicResource HeaderPanelBg}" BorderBrush="{DynamicResource HeaderPanelBorder}"
+                                BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,10,0,8">
+                            <TextBlock x:Name="DefaultSummaryText" FontSize="12.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="DefaultSummaryText" />
+                        </Border>
+
+                        <Grid Height="132">
+                            <ListBox x:Name="DefaultPrinterList" Background="Transparent" BorderThickness="0"
+                                     ItemContainerStyle="{StaticResource PrinterListItemStyle}"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     SelectionChanged="DefaultPrinterList_SelectionChanged"
+                                     AutomationProperties.AutomationId="DefaultPrinterList"
+                                     Padding="0,0,4,0">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="9"
+                                                    Background="{DynamicResource IconTileBg}"
+                                                    BorderBrush="{DynamicResource IconTileBorder}" BorderThickness="1"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                                           Foreground="{DynamicResource IconGlyph}" HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+
+                                            <StackPanel Grid.Column="1" Margin="10,0,10,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Details}" FontSize="11"
+                                                           Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                <Border CornerRadius="7" Padding="8,3" HorizontalAlignment="Right">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource LocalBadgeBg}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsNetwork}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource NetworkBadgeBg}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding KindLabel}" FontSize="10.5" FontWeight="SemiBold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource LocalBadgeFg}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsNetwork}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource NetworkBadgeFg}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                                <TextBlock Text="{Binding StatusText}" FontSize="11"
+                                                           HorizontalAlignment="Right" Margin="0,3,0,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource StatusReadyBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding StatusKind}" Value="Warning">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource StatusWarningBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding StatusKind}" Value="Offline">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource StatusOfflineBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <Border x:Name="NoPrintersPanel" Visibility="Collapsed" Background="{DynamicResource EmptyBg}"
+                                    CornerRadius="12" BorderBrush="{DynamicResource EmptyBorder}" BorderThickness="1" Padding="20">
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="24"
+                                               Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="NoDefaultPrintersTitleText" Text="Принтеры не найдены" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"
+                                               Margin="0,8,0,0" />
+                                    <TextBlock x:Name="NoDefaultPrintersHintText" Text="Подключите принтер в Windows и нажмите «Обновить список»."
+                                               FontSize="12" Foreground="{DynamicResource MutedBrush}"
+                                               HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap"
+                                               TextAlignment="Center" MaxWidth="420" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Button x:Name="RefreshPrintersButton" Style="{StaticResource GhostButton}" HorizontalAlignment="Right"
+                                Click="RefreshPrinters_Click" Margin="0,4,0,0"
+                                AutomationProperties.AutomationId="RefreshPrintersButton">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                           VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="Обновить список" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,8,0,14" />
+
+                        <!-- Printers shown in the chooser: per-printer checkboxes + drag reorder -->
+                        <TextBlock Text="ПРИНТЕРЫ В МЕНЮ ВЫБОРА" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="Отметьте принтеры, которые должны быть видны в окне выбора задания. Порядок плиток слева (сверху вниз) совпадает с порядком принтеров в меню."
+                                   FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                                   Margin="0,5,0,0" />
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="ПОКАЗЫВАЮТСЯ В МЕНЮ" Style="{StaticResource SectionLabel}" />
+                                <TextBlock Text="Перетаскивайте плитки, чтобы изменить порядок сверху вниз."
+                                           FontSize="10.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                                           Margin="0,3,0,0" />
+                                <Grid Height="204" Margin="0,6,0,0">
+                                    <ListBox x:Name="MenuPrintersList" Background="Transparent" BorderThickness="0"
+                                             ItemContainerStyle="{StaticResource PrinterTileItemStyle}"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             AllowDrop="True"
+                                             PreviewMouseLeftButtonDown="MenuPrintersList_PreviewMouseLeftButtonDown"
+                                             PreviewMouseMove="MenuPrintersList_PreviewMouseMove"
+                                             DragOver="MenuPrintersList_DragOver"
+                                             Drop="MenuPrintersList_Drop"
+                                             AutomationProperties.AutomationId="MenuPrintersList"
+                                             Padding="0,0,4,0">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <TextBlock Grid.Column="0" Text="&#xE76F;" FontFamily="Segoe MDL2 Assets"
+                                                               FontSize="13" Foreground="{DynamicResource MutedBrush}"
+                                                               VerticalAlignment="Center" Margin="0,0,2,0"
+                                                               ToolTip="Перетащите плитку, чтобы изменить порядок в меню" />
+
+                                                    <CheckBox Grid.Column="1" Style="{StaticResource ThemeCheckBox}"
+                                                              IsChecked="True" Click="MenuPrinterCheckBox_Click"
+                                                              VerticalAlignment="Center"
+                                                              ToolTip="Показывать принтер в меню выбора"
+                                                              AutomationProperties.Name="{Binding Name}"
+                                                              AutomationProperties.HelpText="Показывать принтер в меню выбора" />
+
+                                                    <Border Grid.Column="2" Width="28" Height="28" CornerRadius="8" Margin="7,0,0,0"
+                                                            Background="{DynamicResource IconTileBg}"
+                                                            BorderBrush="{DynamicResource IconTileBorder}" BorderThickness="1"
+                                                            VerticalAlignment="Center">
+                                                        <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                                   Foreground="{DynamicResource IconGlyph}" HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center" />
+                                                    </Border>
+
+                                                    <StackPanel Grid.Column="3" Margin="7,0,4,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextBrush}"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Details}" FontSize="10.5"
+                                                                   Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+
+                                                    <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                        <Border CornerRadius="6" Padding="5,2" HorizontalAlignment="Right">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="{DynamicResource LocalBadgeBg}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsNetwork}" Value="True">
+                                                                            <Setter Property="Background" Value="{DynamicResource NetworkBadgeBg}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <TextBlock Text="{Binding KindLabel}" FontSize="9.5" FontWeight="SemiBold">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource LocalBadgeFg}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsNetwork}" Value="True">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource NetworkBadgeFg}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </Border>
+                                                        <TextBlock Text="{Binding StatusText}" FontSize="9.5"
+                                                                   HorizontalAlignment="Right" Margin="0,2,0,0">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource StatusReadyBrush}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding StatusKind}" Value="Warning">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource StatusWarningBrush}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding StatusKind}" Value="Offline">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource StatusOfflineBrush}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+
+                                    <Border x:Name="NoMenuPrintersPanel" Visibility="Collapsed" Background="{DynamicResource EmptyBg}"
+                                            CornerRadius="11" BorderBrush="{DynamicResource EmptyBorder}" BorderThickness="1" Padding="14">
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                            <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                                                       Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" />
+                                            <TextBlock x:Name="NoMenuPrintersTitleText" Text="Принтеры не выбраны"
+                                                       FontSize="12.5" FontWeight="SemiBold" TextAlignment="Center"
+                                                       Foreground="{DynamicResource TextBrush}" Margin="0,7,0,0" />
+                                            <TextBlock x:Name="NoMenuPrintersHintText"
+                                                       Text="Отметьте нужные принтеры в списке справа."
+                                                       FontSize="11" Foreground="{DynamicResource MutedBrush}"
+                                                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="НЕ ПОКАЗЫВАЮТСЯ В МЕНЮ" Style="{StaticResource SectionLabel}" />
+                                <TextBlock Text="Отметьте принтер, чтобы добавить его в конец списка слева."
+                                           FontSize="10.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                                           Margin="0,3,0,0" />
+                                <Grid Height="204" Margin="0,6,0,0">
+                                    <ListBox x:Name="HiddenPrintersList" Background="Transparent" BorderThickness="0"
+                                             ItemContainerStyle="{StaticResource PrinterCheckItemStyle}"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             AutomationProperties.AutomationId="HiddenPrintersList"
+                                             Padding="0,0,4,0">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <CheckBox Grid.Column="0" Style="{StaticResource ThemeCheckBox}"
+                                                              IsChecked="False" Click="HiddenPrinterCheckBox_Click"
+                                                              VerticalAlignment="Center"
+                                                              ToolTip="Показывать принтер в меню выбора"
+                                                              AutomationProperties.Name="{Binding Name}"
+                                                              AutomationProperties.HelpText="Показывать принтер в меню выбора" />
+
+                                                    <Border Grid.Column="1" Width="28" Height="28" CornerRadius="8" Margin="7,0,0,0"
+                                                            Background="{DynamicResource IconTileBg}"
+                                                            BorderBrush="{DynamicResource IconTileBorder}" BorderThickness="1"
+                                                            VerticalAlignment="Center">
+                                                        <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                                   Foreground="{DynamicResource IconGlyph}" HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center" />
+                                                    </Border>
+
+                                                    <StackPanel Grid.Column="2" Margin="7,0,4,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextBrush}"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Details}" FontSize="10.5"
+                                                                   Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+
+                                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                        <Border CornerRadius="6" Padding="5,2" HorizontalAlignment="Right">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="{DynamicResource LocalBadgeBg}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsNetwork}" Value="True">
+                                                                            <Setter Property="Background" Value="{DynamicResource NetworkBadgeBg}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <TextBlock Text="{Binding KindLabel}" FontSize="9.5" FontWeight="SemiBold">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource LocalBadgeFg}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsNetwork}" Value="True">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource NetworkBadgeFg}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </Border>
+                                                        <TextBlock Text="{Binding StatusText}" FontSize="9.5"
+                                                                   HorizontalAlignment="Right" Margin="0,2,0,0">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource StatusReadyBrush}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding StatusKind}" Value="Warning">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource StatusWarningBrush}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding StatusKind}" Value="Offline">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource StatusOfflineBrush}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+
+                                    <Border x:Name="NoHiddenPrintersPanel" Visibility="Collapsed" Background="{DynamicResource EmptyBg}"
+                                            CornerRadius="11" BorderBrush="{DynamicResource EmptyBorder}" BorderThickness="1" Padding="14">
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                            <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                                                       Foreground="{DynamicResource StatusReadyBrush}" HorizontalAlignment="Center" />
+                                            <TextBlock x:Name="NoHiddenPrintersText" Text="Все принтеры показываются в меню"
+                                                       FontSize="12.5" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextBrush}" Margin="0,7,0,0" />
+                                            <TextBlock x:Name="NoHiddenPrintersHintText"
+                                                       Text="Снимите флажок слева, чтобы скрыть принтер из меню выбора."
+                                                       FontSize="11" Foreground="{DynamicResource MutedBrush}"
+                                                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,12,0,14" />
+
+                        <!-- Auto-print countdown -->
+                        <TextBlock Text="ТАЙМЕР АВТОПЕЧАТИ" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="Если автопечать включена, по истечении таймера задание уйдёт на принтер по умолчанию, пока вы не выберете другой принтер. Отключите автопечать, чтобы задание отправлялось только после нажатия «Печатать»."
+                                   FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                                   Margin="0,5,0,0" />
+
+                        <CheckBox x:Name="AutoPrintEnabledCheckBox" Style="{StaticResource ThemeCheckBox}"
+                                  Content="Автопечать по таймеру для принтера по умолчанию"
+                                  Margin="0,10,0,0"
+                                  Checked="AutoPrintEnabled_Changed" Unchecked="AutoPrintEnabled_Changed"
+                                  AutomationProperties.AutomationId="AutoPrintEnabledCheckBox" />
+
+                        <StackPanel x:Name="TimeoutPanel" Orientation="Horizontal" Margin="0,10,0,0">
+                            <RadioButton x:Name="Timeout10" Style="{StaticResource PillRadioButton}" Content="10 с"
+                                         Tag="10" GroupName="AutoPrintSeconds" Checked="Timeout_Checked"
+                                         AutomationProperties.AutomationId="Timeout10" />
+                            <RadioButton x:Name="Timeout11" Style="{StaticResource PillRadioButton}" Content="11 с"
+                                         Tag="11" GroupName="AutoPrintSeconds" Checked="Timeout_Checked"
+                                         AutomationProperties.AutomationId="Timeout11" />
+                            <RadioButton x:Name="Timeout12" Style="{StaticResource PillRadioButton}" Content="12 с"
+                                         Tag="12" GroupName="AutoPrintSeconds" Checked="Timeout_Checked"
+                                         AutomationProperties.AutomationId="Timeout12" />
+                            <RadioButton x:Name="Timeout13" Style="{StaticResource PillRadioButton}" Content="13 с"
+                                         Tag="13" GroupName="AutoPrintSeconds" Checked="Timeout_Checked"
+                                         AutomationProperties.AutomationId="Timeout13" />
+                            <RadioButton x:Name="Timeout14" Style="{StaticResource PillRadioButton}" Content="14 с"
+                                         Tag="14" GroupName="AutoPrintSeconds" Checked="Timeout_Checked"
+                                         AutomationProperties.AutomationId="Timeout14" />
+                            <RadioButton x:Name="Timeout15" Style="{StaticResource PillRadioButton}" Content="15 с"
+                                         Tag="15" GroupName="AutoPrintSeconds" Checked="Timeout_Checked"
+                                         AutomationProperties.AutomationId="Timeout15" />
+                        </StackPanel>
+                        <TextBlock x:Name="TimeoutSummaryText" Style="{StaticResource HintText}" TextWrapping="Wrap"
+                                   Margin="0,9,0,0" AutomationProperties.AutomationId="TimeoutSummaryText" />
+
+                        <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,14,0,14" />
+
+                        <!-- Paper and duplex defaults -->
+                        <TextBlock Text="БУМАГА И ДВУСТОРОННЯЯ ПЕЧАТЬ" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="Размер бумаги, ориентация и двусторонняя печать по умолчанию для виртуального принтера «Virtual Print Router». При перенаправлении задания параметры печати из задания (формат, ориентация, двусторонняя печать, копии, цвет и др.) передаются целевому принтеру. Отметьте «Не менять формат и настройки печати», чтобы не применять значения ниже к виртуальному принтеру."
+                                   FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                                   Margin="0,5,0,0" />
+
+                        <CheckBox x:Name="PassThroughPrintSettingsCheckBox" Style="{StaticResource ThemeCheckBox}"
+                                  Content="Не менять формат и настройки печати (принимать из задания)"
+                                  Margin="0,10,0,0"
+                                  Checked="PassThroughPrintSettings_Changed" Unchecked="PassThroughPrintSettings_Changed"
+                                  ToolTip="Не применять размер, ориентацию и двустороннюю печать из этого раздела к виртуальному принтеру. Принимать все параметры печати из задания приложения-источника и передавать их целевому принтеру."
+                                  AutomationProperties.AutomationId="PassThroughPrintSettingsCheckBox" />
+
+                        <StackPanel x:Name="PaperDefaultsPanel">
+                            <TextBlock Text="Размер бумаги" FontSize="12.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextBrush}" Margin="0,12,0,5" />
+                            <ComboBox x:Name="PaperSizeCombo" Style="{StaticResource ThemeComboBox}"
+                                      DisplayMemberPath="DisplayName" SelectionChanged="PaperSettings_Changed"
+                                      AutomationProperties.AutomationId="PaperSizeCombo"
+                                      ToolTip="Размер бумаги по умолчанию для виртуального принтера" />
+
+                            <TextBlock Text="Ориентация" FontSize="12.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextBrush}" Margin="0,12,0,0" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <RadioButton x:Name="OrientationPortrait" Style="{StaticResource PillRadioButton}"
+                                             Content="Книжная" Tag="Portrait" GroupName="PaperOrientation"
+                                             Checked="PaperSettings_Changed" Margin="0,0,8,0"
+                                             AutomationProperties.AutomationId="OrientationPortrait" />
+                                <RadioButton x:Name="OrientationLandscape" Style="{StaticResource PillRadioButton}"
+                                             Content="Альбомная" Tag="Landscape" GroupName="PaperOrientation"
+                                             Checked="PaperSettings_Changed" Margin="0,0,8,0"
+                                             AutomationProperties.AutomationId="OrientationLandscape" />
+                            </StackPanel>
+
+                            <TextBlock Text="Двусторонняя печать" FontSize="12.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextBrush}" Margin="0,12,0,0" />
+                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <RadioButton x:Name="DuplexOneSided" Style="{StaticResource PillRadioButton}"
+                                             Content="Односторонняя" Tag="OneSided" GroupName="DuplexMode"
+                                             Checked="PaperSettings_Changed" Margin="0,0,8,8"
+                                             AutomationProperties.AutomationId="DuplexOneSided" />
+                                <RadioButton x:Name="DuplexLongEdge" Style="{StaticResource PillRadioButton}"
+                                             Content="Двусторонняя: длинный край" Tag="TwoSidedLongEdge" GroupName="DuplexMode"
+                                             Checked="PaperSettings_Changed" Margin="0,0,8,8"
+                                             AutomationProperties.AutomationId="DuplexLongEdge" />
+                                <RadioButton x:Name="DuplexShortEdge" Style="{StaticResource PillRadioButton}"
+                                             Content="Двусторонняя: короткий край" Tag="TwoSidedShortEdge" GroupName="DuplexMode"
+                                             Checked="PaperSettings_Changed" Margin="0,0,8,8"
+                                             AutomationProperties.AutomationId="DuplexShortEdge" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock x:Name="PaperSettingsStatusText" Style="{StaticResource HintText}" TextWrapping="Wrap"
+                                   Margin="0,4,0,0" AutomationProperties.AutomationId="PaperSettingsStatusText" />
+
+                        <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,14,0,14" />
+
+                        <!-- Theme -->
+                        <TextBlock Text="ОФОРМЛЕНИЕ" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="Тёмная, светлая или системная (авто — как в Windows) тема. Переключается сразу и запоминается."
+                                   FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                                   Margin="0,5,0,0" />
+
+                        <Grid Margin="0,10,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <RadioButton x:Name="ThemeDarkRadio" Grid.Column="0" Style="{StaticResource ThemeCardRadioButton}"
+                                         GroupName="Theme" Tag="Dark" Checked="Theme_Checked" Margin="0,0,5,0"
+                                         ToolTip="Тёмная тема"
+                                         AutomationProperties.AutomationId="ThemeDarkRadio">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource IconTileBg}"
+                                            BorderBrush="{DynamicResource IconTileBorder}" BorderThickness="1" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE708;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                                   Foreground="{DynamicResource IconGlyph}" HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Тёмная" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextBrush}" />
+                                        <TextBlock Text="Тёмные окна" FontSize="11"
+                                                   Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </RadioButton>
+
+                            <RadioButton x:Name="ThemeLightRadio" Grid.Column="1" Style="{StaticResource ThemeCardRadioButton}"
+                                         GroupName="Theme" Tag="Light" Checked="Theme_Checked" Margin="5,0,5,0"
+                                         ToolTip="Светлая тема"
+                                         AutomationProperties.AutomationId="ThemeLightRadio">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource IconTileBg}"
+                                            BorderBrush="{DynamicResource IconTileBorder}" BorderThickness="1" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE706;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                                   Foreground="{DynamicResource IconGlyph}" HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Светлая" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextBrush}" />
+                                        <TextBlock Text="Светлые окна" FontSize="11"
+                                                   Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </RadioButton>
+
+                            <RadioButton x:Name="ThemeSystemRadio" Grid.Column="2" Style="{StaticResource ThemeCardRadioButton}"
+                                         GroupName="Theme" Tag="System" Checked="Theme_Checked" Margin="5,0,0,0"
+                                         ToolTip="Системная (авто): тёмная или светлая — как в Windows"
+                                         AutomationProperties.AutomationId="ThemeSystemRadio">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource IconTileBg}"
+                                            BorderBrush="{DynamicResource IconTileBorder}" BorderThickness="1" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                                   Foreground="{DynamicResource IconGlyph}" HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Системная" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextBrush}" />
+                                        <TextBlock Text="Авто — как в Windows" FontSize="11"
+                                                   Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </RadioButton>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Grid Grid.Row="3" Margin="24,12,24,20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Developer info block -->
+                    <Border Grid.Column="0" Background="{DynamicResource HeaderPanelBg}"
+                            BorderBrush="{DynamicResource HeaderPanelBorder}" BorderThickness="1"
+                            CornerRadius="11" Padding="11,8" HorizontalAlignment="Left"
+                            VerticalAlignment="Center" ToolTip="Изменения сохраняются автоматически">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="32" Height="32" CornerRadius="8"
+                                    Background="{DynamicResource IconTileBg}"
+                                    BorderBrush="{DynamicResource IconTileBorder}" BorderThickness="1"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                           Foreground="{DynamicResource IconGlyph}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="DeveloperNameText" Text="Разработчик: Николай Николаевич К. (Cobalt60)"
+                                           FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextBrush}"
+                                           AutomationProperties.AutomationId="DeveloperNameText" />
+                                <TextBlock x:Name="DeveloperVersionText"
+                                           Text="Версия 1.3.0 Community · сборка 2026-12-26"
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"
+                                           ToolTip="Версия и сборка выпуска"
+                                           AutomationProperties.AutomationId="DeveloperVersionText" />
+                                <TextBlock FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0">
+                                    <Run Text="Сайт разработчика: " /><Hyperlink
+                                        NavigateUri="https://www.co60.ru"
+                                        RequestNavigate="DeveloperSite_RequestNavigate"
+                                        Foreground="{DynamicResource AccentBrush}"
+                                        ToolTip="Открыть сайт разработчика в браузере"
+                                        AutomationProperties.AutomationId="DeveloperSiteLink"
+                                        AutomationProperties.Name="www.co60.ru">www.co60.ru</Hyperlink>
+                                </TextBlock>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="CloseSettingsButton" Grid.Column="1" Style="{StaticResource PrimaryButton}"
+                            Content="Готово" Click="Close_Click" Padding="26,10"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="CloseSettingsButton" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
