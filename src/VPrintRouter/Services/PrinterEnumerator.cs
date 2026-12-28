@@ -145,6 +145,12 @@ public static class PrinterEnumerator
                 var server = ReadString(data.pServerName);
                 var comment = ReadString(data.pComment);
                 var location = ReadString(data.pLocation);
+                var driver = ReadString(data.pDriverName);
+                var share = ReadString(data.pShareName);
+                var printProcessor = ReadString(data.pPrintProcessor);
+                var dataType = ReadString(data.pDatatype);
+                var parameters = ReadString(data.pParameters);
+                var separatorFile = ReadString(data.pSepFile);
                 var isNetwork = !string.IsNullOrWhiteSpace(server) ||
                                 (data.Attributes & NativeMethods.PrinterAttributeNetwork) != 0 ||
                                 IsNetworkPort(port, networkPorts);
@@ -159,12 +165,28 @@ public static class PrinterEnumerator
                 {
                     Name = name,
                     PortName = port,
-                    ServerName = string.IsNullOrWhiteSpace(server) ? null : server,
+                    ServerName = string.IsNullOrWhiteSpace(server) ? null : server.Trim(),
+                    DriverName = driver.Trim(),
+                    ShareName = share.Trim(),
+                    Location = location.Trim(),
+                    Comment = comment.Trim(),
+                    PrintProcessor = printProcessor.Trim(),
+                    DataType = dataType.Trim(),
+                    Parameters = parameters.Trim(),
+                    SeparatorFile = separatorFile.Trim(),
                     IsNetwork = isNetwork,
                     IsOffline = offline,
                     IsReady = isReady,
                     StatusText = statusText,
-                    Details = BuildDetails(port, location, comment)
+                    Details = BuildDetails(port, location, comment),
+                    Attributes = data.Attributes,
+                    StatusCode = data.Status,
+                    JobsCount = data.cJobs,
+                    AveragePpm = data.AveragePpm,
+                    Priority = data.Priority,
+                    DefaultPriority = data.DefaultPriority,
+                    StartTime = data.StartTime,
+                    UntilTime = data.UntilTime
                 });
             }
         }

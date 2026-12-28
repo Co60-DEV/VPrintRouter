@@ -161,6 +161,7 @@ public partial class PrintJobWindow : Window
             items = new List<PrinterInfo>();
         }
 
+        PrinterNames.Apply(items, _settings);
         _printers = items;
         // Only the configured default printer is used for the countdown. If it is hidden
         // from the chooser, fall back to the Windows default only when no configured default
@@ -286,7 +287,9 @@ public partial class PrintJobWindow : Window
         {
             return;
         }
-        CountdownText.Text = $"Автопечать на «{_defaultPrinterName}»: выберите другой принтер, чтобы остановить";
+        var defaultPrinter = FindPrinter(_defaultPrinterName);
+        var displayName = defaultPrinter?.DisplayName ?? PrinterNames.Resolve(_settings, _defaultPrinterName);
+        CountdownText.Text = $"Автопечать на «{displayName}»: выберите другой принтер, чтобы остановить";
         CountdownText.ToolTip = CountdownText.Text;
         CountdownSecondsText.Text = $"{_autoPrintLeft} с";
         CountdownProgress.Value = _autoPrintTotal > 0 ? (double)_autoPrintLeft / _autoPrintTotal : 0;
@@ -315,7 +318,10 @@ public partial class PrintJobWindow : Window
         if (selected != null && _defaultPrinterName != null &&
             string.Equals(selected.Name, _defaultPrinterName, StringComparison.OrdinalIgnoreCase))
         {
-            AppLog.Info($"Auto-print timer elapsed; printing to default printer '{selected.Name}'.");
+            var selectedLabel = selected.HasCustomDisplayName
+                ? $"'{selected.Name}' (отображаемое имя '{selected.DisplayName}')"
+                : $"'{selected.Name}'";
+            AppLog.Info($"Auto-print timer elapsed; printing to default printer {selectedLabel}.");
             TriggerPrint(automatic: true);
         }
         else
@@ -335,6 +341,20 @@ public partial class PrintJobWindow : Window
             _autoPrintTimer.Stop();
             CountdownPanel.Visibility = Visibility.Collapsed;
             PrintRequested?.Invoke(this, new PrintRequestedEventArgs(printer, automatic));
+        }
+    }
+
+    /// <summary>Applies renamed display names from settings to the open printer list (tiles update in place).</summary>
+    public void RefreshDisplayNames()
+    {
+        PrinterNames.Apply(_printers, _settings);
+        if (CountdownPanel.Visibility == Visibility.Visible)
+        {
+            UpdateCountdownVisuals();
+        }
+        if (_busy && PrinterList.SelectedItem is PrinterInfo selected)
+        {
+            BusySubText.Text = selected.DisplayName;
         }
     }
 

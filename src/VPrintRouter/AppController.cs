@@ -40,6 +40,14 @@ public sealed class AppController : IDisposable
     private JobEntry? _currentJob;
     private PrintJobWindow? _currentWindow;
     private SettingsWindow? _settingsWindow;
+    private UpdateManager? _updates;
+    private DispatcherTimer? _updateTimer;
+    private DispatcherTimer? _updateStartupTimer;
+    private bool _autoUpdateTickRunning;
+    private bool _autoUpdateTickScheduled;
+    private bool _promptRecheckDone;
+    private string? _autoInstallAttemptedVersion;
+    private bool _installerExitScheduled;
 
     public AppController()
     {
@@ -88,6 +96,7 @@ public sealed class AppController : IDisposable
         _settings = SettingsService.Load();
         ThemeManager.Apply(_settings.Theme);
         EnsureDefaultPrinter();
+        _updates = new UpdateManager();
 
         try
         {
@@ -115,6 +124,7 @@ public sealed class AppController : IDisposable
         };
         _timer.Tick += OnTimerTick;
         _timer.Start();
+        InitializeUpdateTimers();
 
         var menuSelection = _settings.VisiblePrinters == null
             ? "all"
@@ -127,7 +137,8 @@ public sealed class AppController : IDisposable
             $"DefaultPrinter='{_settings.DefaultPrinter ?? "(none)"}', AutoPrintEnabled={_settings.AutoPrintEnabled}, " +
             $"AutoPrintSeconds={_settings.AutoPrintSeconds}, Paper={_settings.PaperSize}, " +
             $"Orientation={_settings.PaperOrientation}, Duplex={_settings.DuplexMode}, " +
-            $"PassThroughPrintSettings={_settings.PassThroughPrintSettings}, VisiblePrinters=[{menuSelection}]");
+            $"PassThroughPrintSettings={_settings.PassThroughPrintSettings}, VisiblePrinters=[{menuSelection}], " +
+            $"AutoUpdateCheck={_settings.AutoUpdateCheck}, AutoUpdateInstall={_settings.AutoUpdateInstall}");
         _ = Dispatcher.CurrentDispatcher.BeginInvoke(
             new Action(async () => await ScanQueueAsync()),
             DispatcherPriority.ApplicationIdle);
@@ -352,9 +363,15 @@ public sealed class AppController : IDisposable
             return;
         }
 
-        var window = new SettingsWindow(_settings);
+        if (_updates == null)
+        {
+            _updates = new UpdateManager();
+        }
+
+        var window = new SettingsWindow(_settings, _updates, GetUpdateInstallBlockReason);
         _settingsWindow = window;
         window.SettingsChanged += OnSettingsChanged;
+        window.UpdateInstallRequested += OnUpdateInstallRequested;
         window.Closed += OnSettingsWindowClosed;
         window.Show();
         window.Activate();
@@ -368,6 +385,8 @@ public sealed class AppController : IDisposable
             return;
         }
         UpdateThemeMenu();
+        _currentWindow?.RefreshDisplayNames();
+        ScheduleAutoUpdateTick();
     }
 
     private void OnSettingsWindowClosed(object? sender, EventArgs e)
@@ -375,12 +394,14 @@ public sealed class AppController : IDisposable
         if (sender is SettingsWindow window)
         {
             window.SettingsChanged -= OnSettingsChanged;
+            window.UpdateInstallRequested -= OnUpdateInstallRequested;
             window.Closed -= OnSettingsWindowClosed;
         }
         if (ReferenceEquals(sender, _settingsWindow))
         {
             _settingsWindow = null;
         }
+        ScheduleAutoUpdateTick();
     }
 
     private async void OnTimerTick(object? sender, EventArgs e)
@@ -491,7 +512,7 @@ public sealed class AppController : IDisposable
         var job = _currentJob;
         var window = _currentWindow;
         var printer = e.Printer;
-        window.SetBusy(true, printer.Name);
+        window.SetBusy(true, printer.DisplayName);
 
         try
         {
@@ -510,7 +531,7 @@ public sealed class AppController : IDisposable
             if (ReferenceEquals(_currentWindow, window))
             {
                 window.SetBusy(false);
-                window.ShowError("Не удалось отправить задание: " + DescribeError(ex));
+                window.ShowError($"Не удалось отправить задание на «{printer.DisplayName}»: " + DescribeError(ex));
             }
         }
         finally
@@ -549,6 +570,11 @@ public sealed class AppController : IDisposable
         }
 
         TryRemoveJob(job);
+
+        if (!_exiting && !_disposed)
+        {
+            ScheduleAutoUpdateTick();
+        }
     }
 
     private static string DescribeError(Exception exception)
@@ -565,6 +591,307 @@ public sealed class AppController : IDisposable
             inner = inner.InnerException;
         }
         return message;
+    }
+
+    // ------------------------------------------------------------------ automatic updates
+
+    private void InitializeUpdateTimers()
+    {
+        _updateTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMinutes(1)
+        };
+        _updateTimer.Tick += OnUpdateTimerTick;
+        _updateTimer.Start();
+
+        _updateStartupTimer = new DispatcherTimer(DispatcherPriority.ApplicationIdle)
+        {
+            Interval = TimeSpan.FromSeconds(8)
+        };
+        _updateStartupTimer.Tick += OnUpdateStartupTimerTick;
+        _updateStartupTimer.Start();
+    }
+
+    private async void OnUpdateTimerTick(object? sender, EventArgs e)
+    {
+        await AutoUpdateTickAsync();
+    }
+
+    private async void OnUpdateStartupTimerTick(object? sender, EventArgs e)
+    {
+        _updateStartupTimer?.Stop();
+        await AutoUpdateTickAsync();
+    }
+
+    private void ScheduleAutoUpdateTick()
+    {
+        if (_exiting || _disposed || _updates == null || !_settings.AutoUpdateCheck || _autoUpdateTickScheduled)
+        {
+            return;
+        }
+        if (_uiDispatcher == null)
+        {
+            _ = AutoUpdateTickAsync();
+            return;
+        }
+
+        _autoUpdateTickScheduled = true;
+        _uiDispatcher.BeginInvoke(new Action(async () =>
+        {
+            _autoUpdateTickScheduled = false;
+            await AutoUpdateTickAsync();
+        }), DispatcherPriority.Background);
+    }
+
+    private bool IsIdleForAutoUpdate() =>
+        !_printing && _currentWindow == null && _settingsWindow == null && !_exiting && !_disposed;
+
+    private async Task AutoUpdateTickAsync()
+    {
+        if (_exiting || _disposed || _updates == null || !_settings.AutoUpdateCheck)
+        {
+            return;
+        }
+        if (_autoUpdateTickRunning)
+        {
+            return;
+        }
+
+        _autoUpdateTickRunning = true;
+        try
+        {
+            var pending = _updates.AvailableRelease;
+            if (pending != null)
+            {
+                var autoAllowed = _settings.AutoUpdateInstall &&
+                                  !_updates.IsAutoInstallSuppressed(pending.Version);
+                var alreadyAttempted = string.Equals(
+                    _autoInstallAttemptedVersion, pending.Version, StringComparison.OrdinalIgnoreCase);
+                if (autoAllowed)
+                {
+                    if (!alreadyAttempted && !_updates.IsBusy && IsIdleForAutoUpdate())
+                    {
+                        await TryAutoInstallAsync(pending);
+                    }
+                    // While a known update is waiting for auto-install or was already attempted,
+                    // do not spend another GitHub request.
+                    return;
+                }
+            }
+
+            // Re-check promptly once per session when the previous run saw a newer release
+            // that is not cached in memory yet (for example, right after a manual install).
+            // Otherwise GitHub is queried at most once per AutoCheckInterval.
+            var last = _updates.LastCheckedLocal;
+            var promptRecheck = !_promptRecheckDone && pending == null && _updates.HasKnownNewerVersion;
+            if (!promptRecheck && last.HasValue &&
+                DateTime.Now - last.Value < UpdateManager.AutoCheckInterval)
+            {
+                return;
+            }
+            _promptRecheckDone = true;
+
+            var result = await _updates.CheckAsync(manual: false);
+            if (result.Status == UpdateCheckStatus.UpdateAvailable && result.Release is { } release &&
+                _settings.AutoUpdateCheck && _settings.AutoUpdateInstall &&
+                !_updates.IsAutoInstallSuppressed(release.Version))
+            {
+                await TryAutoInstallAsync(release);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Automatic update tick failed: " + ex.Message);
+        }
+        finally
+        {
+            _autoUpdateTickRunning = false;
+        }
+    }
+
+    private async Task TryAutoInstallAsync(UpdateRelease release)
+    {
+        if (_updates == null || _exiting || _disposed)
+        {
+            return;
+        }
+        if (!_settings.AutoUpdateCheck || !_settings.AutoUpdateInstall ||
+            _updates.IsAutoInstallSuppressed(release.Version))
+        {
+            return;
+        }
+        if (string.Equals(_autoInstallAttemptedVersion, release.Version, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        if (!IsIdleForAutoUpdate() || _updates.IsBusy)
+        {
+            return;
+        }
+
+        AppLog.Info(
+            $"Automatic update to version {release.Version} started (current {ProductInfo.Version}).");
+        ShowTrayBalloon(
+            3000,
+            $"Найдено обновление VPrint Router {release.Version}. Загрузка и установка…",
+            WinForms.ToolTipIcon.Info);
+
+        PreparedUpdate? prepared;
+        try
+        {
+            prepared = await _updates.PrepareUpdateAsync(release, automatic: true);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Automatic update preparation failed: " + ex.Message);
+            prepared = null;
+        }
+
+        if (_exiting || _disposed)
+        {
+            return;
+        }
+        if (prepared == null)
+        {
+            _autoInstallAttemptedVersion = release.Version;
+            ShowTrayBalloon(
+                4000,
+                "Не удалось подготовить обновление. Подробности — в настройках и журнале.",
+                WinForms.ToolTipIcon.Warning);
+            return;
+        }
+
+        if (!_settings.AutoUpdateCheck || !_settings.AutoUpdateInstall ||
+            _updates.IsAutoInstallSuppressed(release.Version))
+        {
+            AppLog.Info(
+                $"Automatic update {release.Version} is ready; installation skipped because automatic updates were disabled.");
+            return;
+        }
+
+        if (!IsIdleForAutoUpdate())
+        {
+            AppLog.Info(
+                $"Automatic update {release.Version} is downloaded and verified; installation is deferred until VPrint Router is idle.");
+            return;
+        }
+
+        ShowTrayBalloon(
+            5000,
+            $"Устанавливается VPrint Router {release.Version}. Подтвердите запрос прав администратора Windows. Настройки сохранятся.",
+            WinForms.ToolTipIcon.Info);
+        _autoInstallAttemptedVersion = release.Version;
+        if (!_updates.TryLaunch(prepared, isRollback: false, out var error))
+        {
+            AppLog.Warn("Automatic update launch did not start: " + error);
+            return;
+        }
+        ScheduleInstallerExit();
+    }
+
+    private void OnUpdateInstallRequested(object? sender, UpdateLaunchEventArgs e)
+    {
+        if (_exiting || _disposed || _updates == null)
+        {
+            return;
+        }
+
+        var block = GetUpdateInstallBlockReason();
+        if (!string.IsNullOrWhiteSpace(block))
+        {
+            _updates.ReportLaunchBlocked(block);
+            return;
+        }
+
+        _autoInstallAttemptedVersion = e.Update.Version;
+        if (!_updates.TryLaunch(e.Update, e.IsRollback, out var error))
+        {
+            AppLog.Warn("Update/rollback installer launch failed: " + error);
+            return;
+        }
+        ScheduleInstallerExit();
+    }
+
+    private string? GetUpdateInstallBlockReason()
+    {
+        if (_updates?.IsBusy == true)
+        {
+            return "Дождитесь завершения текущей операции обновления.";
+        }
+        if (_printing)
+        {
+            return "Идёт отправка задания на печать. Дождитесь завершения, затем повторите установку.";
+        }
+        if (_currentWindow != null)
+        {
+            return "Открыто окно выбора принтера. Закройте его, затем повторите установку — задание останется в очереди.";
+        }
+        if (_exiting || _disposed)
+        {
+            return "Программа завершает работу.";
+        }
+        return null;
+    }
+
+    private void ScheduleInstallerExit()
+    {
+        if (_installerExitScheduled)
+        {
+            return;
+        }
+        _installerExitScheduled = true;
+        if (_uiDispatcher != null)
+        {
+            _uiDispatcher.BeginInvoke(new Action(BeginInstallerExit), DispatcherPriority.Normal);
+        }
+        else
+        {
+            BeginInstallerExit();
+        }
+    }
+
+    /// <summary>Closes windows and exits immediately so the elevated setup can replace files and
+    /// relaunch VPrint Router. Settings in %APPDATA% are not touched.</summary>
+    private void BeginInstallerExit()
+    {
+        if (_exiting || _disposed)
+        {
+            return;
+        }
+        _exiting = true;
+        _timer?.Stop();
+        _updateTimer?.Stop();
+        _updateStartupTimer?.Stop();
+        AppLog.Info("Exiting for installer startup; the setup will relaunch VPrint Router.");
+        try
+        {
+            _currentWindow?.Close();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn($"Could not close job window before update: {ex.Message}");
+        }
+        try
+        {
+            _settingsWindow?.Close();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn($"Could not close settings window before update: {ex.Message}");
+        }
+        ExitNow();
+    }
+
+    private void ShowTrayBalloon(int timeoutMs, string text, WinForms.ToolTipIcon icon)
+    {
+        try
+        {
+            _trayIcon?.ShowBalloonTip(timeoutMs, "VPrint Router", text, icon);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn($"Could not show tray notification: {ex.Message}");
+        }
     }
 
     private void RequestExit()
@@ -584,6 +911,8 @@ public sealed class AppController : IDisposable
 
         _exiting = true;
         _timer?.Stop();
+        _updateTimer?.Stop();
+        _updateStartupTimer?.Stop();
         try
         {
             _currentWindow?.Close();
@@ -611,6 +940,8 @@ public sealed class AppController : IDisposable
         }
         _disposed = true;
         _timer?.Stop();
+        _updateTimer?.Stop();
+        _updateStartupTimer?.Stop();
         if (_trayIcon != null)
         {
             _trayIcon.Visible = false;
@@ -731,6 +1062,10 @@ public sealed class AppController : IDisposable
         _disposed = true;
         _timer?.Stop();
         _timer = null;
+        _updateTimer?.Stop();
+        _updateTimer = null;
+        _updateStartupTimer?.Stop();
+        _updateStartupTimer = null;
 
         try
         {
@@ -763,6 +1098,7 @@ public sealed class AppController : IDisposable
             try
             {
                 _settingsWindow.SettingsChanged -= OnSettingsChanged;
+                _settingsWindow.UpdateInstallRequested -= OnUpdateInstallRequested;
                 _settingsWindow.Closed -= OnSettingsWindowClosed;
                 _settingsWindow.Close();
             }

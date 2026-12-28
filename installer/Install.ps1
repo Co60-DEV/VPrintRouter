@@ -335,7 +335,7 @@ if (-not (Test-Path $settingsKey)) { New-Item -Path $settingsKey -Force | Out-Nu
 New-ItemProperty -Path $settingsKey -Name 'SpoolDirectory' -Value $queueDir -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $settingsKey -Name 'PrinterName' -Value $PrinterName -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $settingsKey -Name 'InstallDir' -Value $InstallDir -PropertyType String -Force | Out-Null
-New-ItemProperty -Path $settingsKey -Name 'Version' -Value '1.3.1' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $settingsKey -Name 'Version' -Value '1.4.0' -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $settingsKey -Name 'Edition' -Value 'Community' -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $settingsKey -Name 'BuildDate' -Value '2026-12-28' -PropertyType String -Force | Out-Null
 

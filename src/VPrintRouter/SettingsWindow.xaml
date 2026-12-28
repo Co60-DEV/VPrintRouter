@@ -74,7 +74,7 @@
                     <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center">
                         <TextBlock Text="Настройки" FontSize="19" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextBrush}" />
-                        <TextBlock Text="Принтер по умолчанию, принтеры в меню, таймер автопечати и оформление"
+                        <TextBlock Text="Принтер по умолчанию, принтеры в меню, таймер автопечати, оформление и обновления"
                                    FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" />
                     </StackPanel>
 
@@ -90,10 +90,30 @@
                               Focusable="False" PanningMode="VerticalOnly">
                     <StackPanel Margin="0,0,14,0">
                         <!-- Default printer -->
-                        <TextBlock Text="ПРИНТЕР ПО УМОЛЧАНИЮ" Style="{StaticResource SectionLabel}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0" Text="ПРИНТЕР ПО УМОЛЧАНИЮ" Style="{StaticResource SectionLabel}"
+                                       VerticalAlignment="Center" />
+                            <Button x:Name="RefreshPrintersButton" Grid.Column="1" Style="{StaticResource GhostButton}"
+                                    Click="RefreshPrinters_Click" Padding="10,6"
+                                    ToolTip="Принудительно запросить у Windows заново список всех доступных принтеров и обновить плитки"
+                                    AutomationProperties.AutomationId="RefreshPrintersButton">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                               VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Text="Обновить список принтеров" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
                         <TextBlock Text="Если не выбрать другой принтер, задание автоматически уйдёт на этот принтер. Здесь перечислены только принтеры, отмеченные в блоке «Показываются в меню» ниже."
                                    FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
                                    Margin="0,5,0,0" />
+                        <TextBlock x:Name="RefreshPrintersStatusText" Style="{StaticResource HintText}" TextWrapping="Wrap"
+                                   Margin="0,4,0,0" AutomationProperties.AutomationId="RefreshPrintersStatusText" />
 
                         <Border Background="{DynamicResource HeaderPanelBg}" BorderBrush="{DynamicResource HeaderPanelBorder}"
                                 BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,10,0,8">
@@ -112,10 +132,18 @@
                                      Padding="0,0,4,0">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid>
+                                        <Grid ToolTipService.ShowDuration="60000">
+                                            <Grid.ToolTip>
+                                                <ToolTip Style="{StaticResource PrinterInfoToolTip}"
+                                                         DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                    <TextBlock Text="{Binding FullInfo}" TextWrapping="Wrap" MaxWidth="460"
+                                                               FontSize="12" Foreground="{DynamicResource TextBrush}" LineHeight="18" />
+                                                </ToolTip>
+                                            </Grid.ToolTip>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
 
@@ -129,7 +157,7 @@
                                             </Border>
 
                                             <StackPanel Grid.Column="1" Margin="10,0,10,0" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource TextBrush}"
                                                            TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding Details}" FontSize="11"
@@ -137,7 +165,16 @@
                                                            TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
 
-                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                            <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="26" Height="26"
+                                                    Padding="0" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                    Click="RenamePrinter_Click"
+                                                    ToolTip="Изменить отображаемое имя"
+                                                    AutomationProperties.AutomationId="RenamePrinterButton"
+                                                    AutomationProperties.Name="Изменить отображаемое имя">
+                                                <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="11" />
+                                            </Button>
+
+                                            <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right">
                                                 <Border CornerRadius="7" Padding="8,3" HorizontalAlignment="Right">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
@@ -192,23 +229,13 @@
                                     <TextBlock x:Name="NoDefaultPrintersTitleText" Text="Принтеры не найдены" FontSize="14" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"
                                                Margin="0,8,0,0" />
-                                    <TextBlock x:Name="NoDefaultPrintersHintText" Text="Подключите принтер в Windows и нажмите «Обновить список»."
+                                    <TextBlock x:Name="NoDefaultPrintersHintText" Text="Подключите принтер в Windows и нажмите «Обновить список принтеров»."
                                                FontSize="12" Foreground="{DynamicResource MutedBrush}"
                                                HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap"
                                                TextAlignment="Center" MaxWidth="420" />
                                 </StackPanel>
                             </Border>
                         </Grid>
-
-                        <Button x:Name="RefreshPrintersButton" Style="{StaticResource GhostButton}" HorizontalAlignment="Right"
-                                Click="RefreshPrinters_Click" Margin="0,4,0,0"
-                                AutomationProperties.AutomationId="RefreshPrintersButton">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12"
-                                           VerticalAlignment="Center" Margin="0,0,6,0" />
-                                <TextBlock Text="Обновить список" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
 
                         <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,8,0,14" />
 
@@ -227,7 +254,7 @@
 
                             <StackPanel Grid.Column="0">
                                 <TextBlock Text="ПОКАЗЫВАЮТСЯ В МЕНЮ" Style="{StaticResource SectionLabel}" />
-                                <TextBlock Text="Перетаскивайте плитки, чтобы изменить порядок сверху вниз."
+                                <TextBlock Text="Перетаскивайте плитки, чтобы изменить порядок сверху вниз. Значок карандаша меняет отображаемое имя; при наведении на плитку видны все данные о принтере."
                                            FontSize="10.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
                                            Margin="0,3,0,0" />
                                 <Grid Height="204" Margin="0,6,0,0">
@@ -244,12 +271,20 @@
                                              Padding="0,0,4,0">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
-                                                <Grid>
+                                                <Grid ToolTipService.ShowDuration="60000">
+                                                    <Grid.ToolTip>
+                                                        <ToolTip Style="{StaticResource PrinterInfoToolTip}"
+                                                                 DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                            <TextBlock Text="{Binding FullInfo}" TextWrapping="Wrap" MaxWidth="460"
+                                                                       FontSize="12" Foreground="{DynamicResource TextBrush}" LineHeight="18" />
+                                                        </ToolTip>
+                                                    </Grid.ToolTip>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
 
@@ -262,7 +297,7 @@
                                                               IsChecked="True" Click="MenuPrinterCheckBox_Click"
                                                               VerticalAlignment="Center"
                                                               ToolTip="Показывать принтер в меню выбора"
-                                                              AutomationProperties.Name="{Binding Name}"
+                                                              AutomationProperties.Name="{Binding DisplayName}"
                                                               AutomationProperties.HelpText="Показывать принтер в меню выбора" />
 
                                                     <Border Grid.Column="2" Width="28" Height="28" CornerRadius="8" Margin="7,0,0,0"
@@ -274,8 +309,8 @@
                                                                    VerticalAlignment="Center" />
                                                     </Border>
 
-                                                    <StackPanel Grid.Column="3" Margin="7,0,4,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                                    <StackPanel Grid.Column="3" Margin="7,0,3,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource TextBrush}"
                                                                    TextTrimming="CharacterEllipsis" />
                                                         <TextBlock Text="{Binding Details}" FontSize="10.5"
@@ -283,7 +318,16 @@
                                                                    TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
 
-                                                    <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                    <Button Grid.Column="4" Style="{StaticResource IconButton}" Width="24" Height="24"
+                                                            Padding="0" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                            Click="RenamePrinter_Click"
+                                                            ToolTip="Изменить отображаемое имя"
+                                                            AutomationProperties.AutomationId="RenamePrinterButton"
+                                                            AutomationProperties.Name="Изменить отображаемое имя">
+                                                        <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="10.5" />
+                                                    </Button>
+
+                                                    <StackPanel Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Right">
                                                         <Border CornerRadius="6" Padding="5,2" HorizontalAlignment="Right">
                                                             <Border.Style>
                                                                 <Style TargetType="Border">
@@ -361,11 +405,19 @@
                                              Padding="0,0,4,0">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
-                                                <Grid>
+                                                <Grid ToolTipService.ShowDuration="60000">
+                                                    <Grid.ToolTip>
+                                                        <ToolTip Style="{StaticResource PrinterInfoToolTip}"
+                                                                 DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                            <TextBlock Text="{Binding FullInfo}" TextWrapping="Wrap" MaxWidth="460"
+                                                                       FontSize="12" Foreground="{DynamicResource TextBrush}" LineHeight="18" />
+                                                        </ToolTip>
+                                                    </Grid.ToolTip>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
 
@@ -373,7 +425,7 @@
                                                               IsChecked="False" Click="HiddenPrinterCheckBox_Click"
                                                               VerticalAlignment="Center"
                                                               ToolTip="Показывать принтер в меню выбора"
-                                                              AutomationProperties.Name="{Binding Name}"
+                                                              AutomationProperties.Name="{Binding DisplayName}"
                                                               AutomationProperties.HelpText="Показывать принтер в меню выбора" />
 
                                                     <Border Grid.Column="1" Width="28" Height="28" CornerRadius="8" Margin="7,0,0,0"
@@ -385,8 +437,8 @@
                                                                    VerticalAlignment="Center" />
                                                     </Border>
 
-                                                    <StackPanel Grid.Column="2" Margin="7,0,4,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                                    <StackPanel Grid.Column="2" Margin="7,0,3,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource TextBrush}"
                                                                    TextTrimming="CharacterEllipsis" />
                                                         <TextBlock Text="{Binding Details}" FontSize="10.5"
@@ -394,7 +446,16 @@
                                                                    TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
 
-                                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                    <Button Grid.Column="3" Style="{StaticResource IconButton}" Width="24" Height="24"
+                                                            Padding="0" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                            Click="RenamePrinter_Click"
+                                                            ToolTip="Изменить отображаемое имя"
+                                                            AutomationProperties.AutomationId="RenamePrinterButton"
+                                                            AutomationProperties.Name="Изменить отображаемое имя">
+                                                        <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="10.5" />
+                                                    </Button>
+
+                                                    <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
                                                         <Border CornerRadius="6" Padding="5,2" HorizontalAlignment="Right">
                                                             <Border.Style>
                                                                 <Style TargetType="Border">
@@ -627,6 +688,92 @@
                                 </StackPanel>
                             </RadioButton>
                         </Grid>
+
+                        <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,14,0,14" />
+
+                        <!-- Updates -->
+                        <TextBlock Text="ОБНОВЛЕНИЯ" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="Проверка новых выпусков на GitHub (Co60-DEV/VPrintRouter). При обновлении и откате настройки, принтеры в меню выбора и параметры печати сохраняются. Установка и откат выполняются установщиком; Windows запросит права администратора."
+                                   FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                                   Margin="0,5,0,0" />
+
+                        <Border Background="{DynamicResource HeaderPanelBg}" BorderBrush="{DynamicResource HeaderPanelBorder}"
+                                BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,10,0,0">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <TextBlock x:Name="UpdateCurrentVersionText"
+                                                   Text="Текущая версия: 1.4.0 Community · сборка 2026-12-28"
+                                                   FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"
+                                                   AutomationProperties.AutomationId="UpdateCurrentVersionText" />
+                                        <TextBlock FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0">
+                                            <Run Text="Выпуски на GitHub: " /><Hyperlink
+                                                NavigateUri="https://github.com/Co60-DEV/VPrintRouter/releases"
+                                                RequestNavigate="DeveloperSite_RequestNavigate"
+                                                Foreground="{DynamicResource AccentBrush}"
+                                                ToolTip="Открыть страницу выпусков VPrint Router на GitHub в браузере"
+                                                AutomationProperties.AutomationId="ReleasesSiteLink"
+                                                AutomationProperties.Name="github.com/Co60-DEV/VPrintRouter">github.com/Co60-DEV/VPrintRouter</Hyperlink>
+                                        </TextBlock>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="CheckUpdatesButton" Style="{StaticResource SecondaryButton}"
+                                                Content="Проверить обновления" Click="CheckUpdates_Click" Padding="14,8"
+                                                AutomationProperties.AutomationId="CheckUpdatesButton" />
+                                        <Button x:Name="InstallUpdateButton" Style="{StaticResource PrimaryButton}"
+                                                Content="Установить обновление" Click="InstallUpdate_Click"
+                                                Padding="14,8" Margin="8,0,0,0" Visibility="Collapsed"
+                                                ToolTip="Скачать установщик, проверить контрольную сумму и запустить обновление с сохранением настроек"
+                                                AutomationProperties.AutomationId="InstallUpdateButton" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <ProgressBar x:Name="UpdateProgressBar" Height="4" Margin="0,10,0,0" Visibility="Collapsed"
+                                             Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource ProgressTrackBg}"
+                                             BorderThickness="0" Minimum="0" Maximum="100" />
+
+                                <TextBlock x:Name="UpdateStatusText" Style="{StaticResource HintText}" TextWrapping="Wrap"
+                                           Margin="0,8,0,0" AutomationProperties.AutomationId="UpdateStatusText" />
+
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <CheckBox x:Name="AutoUpdateCheckCheckBox" Style="{StaticResource ThemeCheckBox}"
+                                              Content="Проверять обновления автоматически"
+                                              Checked="AutoUpdateCheck_Changed" Unchecked="AutoUpdateCheck_Changed"
+                                              ToolTip="Проверять выпуски на GitHub при запуске программы и периодически (не реже раза в 6 часов)"
+                                              AutomationProperties.AutomationId="AutoUpdateCheckCheckBox" />
+                                    <CheckBox x:Name="AutoUpdateInstallCheckBox" Style="{StaticResource ThemeCheckBox}"
+                                              Content="Устанавливать автоматически" Margin="18,0,0,0"
+                                              Checked="AutoUpdateInstall_Changed" Unchecked="AutoUpdateInstall_Changed"
+                                              ToolTip="При выходе нового релиза скачать установщик, проверить SHA-256 и запустить тихую установку с сохранением настроек. Windows запросит подтверждение администратора. Установка не выполняется во время печати задания."
+                                              AutomationProperties.AutomationId="AutoUpdateInstallCheckBox" />
+                                </StackPanel>
+
+                                <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,10,0,10" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0" Text="Откат заменяет программу предыдущей версией. Резервная копия установщика хранится локально; если её нет, установщик предыдущего выпуска скачивается с GitHub и проверяется по SHA-256."
+                                               FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                                               VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <Button x:Name="RollbackUpdateButton" Grid.Column="1" Style="{StaticResource GhostButton}"
+                                            Content="Откатить предыдущую версию" Click="RollbackUpdate_Click" Padding="14,8"
+                                            VerticalAlignment="Center"
+                                            ToolTip="Заменить текущую версию предыдущей с сохранением настроек и параметров"
+                                            AutomationProperties.AutomationId="RollbackUpdateButton" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
 
@@ -656,7 +803,7 @@
                                            Foreground="{DynamicResource TextBrush}"
                                            AutomationProperties.AutomationId="DeveloperNameText" />
                                 <TextBlock x:Name="DeveloperVersionText"
-                                           Text="Версия 1.3.0 Community · сборка 2026-12-26"
+                                           Text="Версия 1.4.0 Community · сборка 2026-12-28"
                                            FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"
                                            ToolTip="Версия и сборка выпуска"
                                            AutomationProperties.AutomationId="DeveloperVersionText" />

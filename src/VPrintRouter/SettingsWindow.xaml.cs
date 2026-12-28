@@ -19,6 +19,8 @@ namespace VPrintRouter;
 public partial class SettingsWindow : Window
 {
     private readonly AppSettings _settings;
+    private readonly UpdateManager _updates;
+    private readonly Func<string?>? _updateInstallBlockReason;
     private List<PrinterInfo> _printers = new();
     private readonly ObservableCollection<PrinterInfo> _menuPrinters = new();
     private readonly ObservableCollection<PrinterInfo> _hiddenPrinters = new();
@@ -34,10 +36,13 @@ public partial class SettingsWindow : Window
     private bool _dragOrderChanged;
 
     public event EventHandler? SettingsChanged;
+    public event EventHandler<UpdateLaunchEventArgs>? UpdateInstallRequested;
 
-    public SettingsWindow(AppSettings settings)
+    public SettingsWindow(AppSettings settings, UpdateManager updates, Func<string?>? updateInstallBlockReason = null)
     {
         _settings = settings;
+        _updates = updates;
+        _updateInstallBlockReason = updateInstallBlockReason;
         InitializeComponent();
 
         var workArea = SystemParameters.WorkArea;
@@ -46,6 +51,8 @@ public partial class SettingsWindow : Window
         Height = Math.Min(900, MaxHeight);
 
         DeveloperVersionText.Text = ProductInfo.FullVersion;
+        UpdateCurrentVersionText.Text =
+            $"Текущая версия: {ProductInfo.ReleaseLabel} · сборка {ProductInfo.BuildDate}";
 
         MenuPrintersList.ItemsSource = _menuPrinters;
         HiddenPrintersList.ItemsSource = _hiddenPrinters;
@@ -65,11 +72,17 @@ public partial class SettingsWindow : Window
         _settings.Theme = theme;
         ApplyThemeSelection(theme);
 
+        AutoUpdateCheckCheckBox.IsChecked = settings.AutoUpdateCheck;
+        AutoUpdateInstallCheckBox.IsChecked = settings.AutoUpdateInstall;
+        _updates.Changed += Updates_Changed;
+        Closed += SettingsWindow_Closed;
+
         InitializePaperControls();
 
         RefreshPrinters();
         UpdateTimeoutSummary();
         _loading = false;
+        RefreshUpdateUi();
     }
 
     private void InitializePaperControls()
@@ -226,7 +239,7 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void RefreshPrinters()
+    private void RefreshPrinters(bool manual = false)
     {
         List<PrinterInfo> items;
         try
@@ -239,6 +252,7 @@ public partial class SettingsWindow : Window
             items = new List<PrinterInfo>();
         }
 
+        PrinterNames.Apply(items, _settings);
         _printers = items;
         _suppressSelection = true;
         _suppressMenuEvents = true;
@@ -297,6 +311,17 @@ public partial class SettingsWindow : Window
 
         UpdateSummary(pick);
         UpdateTimeoutSummary();
+
+        RefreshPrintersStatusText.Text = manual
+            ? $"Список принудительно обновлён в {DateTime.Now:HH:mm:ss}: найдено принтеров — {_printers.Count}." +
+              (_printers.Count == 0 ? " Подключите принтер в Windows и повторите обновление." : string.Empty)
+            : (_printers.Count > 0 ? $"Найдено принтеров: {_printers.Count}." : string.Empty);
+
+        if (manual)
+        {
+            AppLog.Info(
+                $"Printer list refreshed manually: found {_printers.Count} printer(s), {_menuPrinters.Count} shown in the chooser menu.");
+        }
     }
 
     private PrinterInfo? FindDefaultPrinter()
@@ -320,9 +345,43 @@ public partial class SettingsWindow : Window
         }
 
         var hidden = !_menuPrinters.Any(p => string.Equals(p.Name, pick.Name, StringComparison.OrdinalIgnoreCase));
-        DefaultSummaryText.Text = $"По умолчанию: {pick.Name}  ·  {pick.KindLabel}  ·  {pick.StatusText}" +
+        var realName = pick.HasCustomDisplayName ? $" (в Windows: {pick.Name})" : string.Empty;
+        DefaultSummaryText.Text = $"По умолчанию: {pick.DisplayName}{realName}  ·  {pick.KindLabel}  ·  {pick.StatusText}" +
                                   (hidden ? "  ·  скрыт в меню выбора" : string.Empty);
-        DefaultSummaryText.ToolTip = DefaultSummaryText.Text;
+        DefaultSummaryText.ToolTip = pick.FullInfo;
+    }
+
+    private void RenamePrinter_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading || (sender as FrameworkElement)?.DataContext is not PrinterInfo printer)
+        {
+            return;
+        }
+
+        var dialog = new PrinterNameWindow(printer.Name, printer.DisplayName, printer.HasCustomDisplayName)
+        {
+            Owner = this
+        };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        PrinterNames.Set(_settings, printer.Name, dialog.CustomDisplayName);
+        PrinterNames.Apply(_printers, _settings);
+
+        if (dialog.CustomDisplayName == null)
+        {
+            AppLog.Info($"Printer display name reset to Windows name for '{printer.Name}'.");
+        }
+        else
+        {
+            AppLog.Info($"Printer '{printer.Name}' display name set to '{dialog.CustomDisplayName}'.");
+        }
+
+        UpdateSummary(FindDefaultPrinter());
+        UpdateTimeoutSummary();
+        SaveAndNotify();
     }
 
     private void UpdateMenuEmptyStates()
@@ -343,7 +402,7 @@ public partial class SettingsWindow : Window
             else
             {
                 NoDefaultPrintersTitleText.Text = "Принтеры не найдены";
-                NoDefaultPrintersHintText.Text = "Подключите принтер в Windows и нажмите «Обновить список».";
+                NoDefaultPrintersHintText.Text = "Подключите принтер в Windows и нажмите «Обновить список принтеров».";
             }
         }
 
@@ -359,7 +418,7 @@ public partial class SettingsWindow : Window
             else
             {
                 NoMenuPrintersTitleText.Text = "Принтеры не найдены";
-                NoMenuPrintersHintText.Text = "Подключите принтер в Windows и нажмите «Обновить список».";
+                NoMenuPrintersHintText.Text = "Подключите принтер в Windows и нажмите «Обновить список принтеров».";
             }
         }
         else
@@ -380,7 +439,7 @@ public partial class SettingsWindow : Window
             else
             {
                 NoHiddenPrintersText.Text = "Принтеры не найдены";
-                NoHiddenPrintersHintText.Text = "Подключите принтер в Windows и нажмите «Обновить список».";
+                NoHiddenPrintersHintText.Text = "Подключите принтер в Windows и нажмите «Обновить список принтеров».";
             }
         }
         else
@@ -412,7 +471,7 @@ public partial class SettingsWindow : Window
         if (hidden)
         {
             TimeoutSummaryText.Text =
-                $"Автопечать включена, но принтер по умолчанию «{defaultPick.Name}» скрыт в меню выбора — отсчёт не запустится. Отметьте его в списке «Показываются в меню» или выберите другой принтер по умолчанию.";
+                $"Автопечать включена, но принтер по умолчанию «{defaultPick.DisplayName}» скрыт в меню выбора — отсчёт не запустится. Отметьте его в списке «Показываются в меню» или выберите другой принтер по умолчанию.";
             return;
         }
 
@@ -820,11 +879,240 @@ public partial class SettingsWindow : Window
         return null;
     }
 
+    // ------------------------------------------------------------------ updates
+
+    private void Updates_Changed(object? sender, EventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(RefreshUpdateUi));
+            return;
+        }
+        RefreshUpdateUi();
+    }
+
+    private void SettingsWindow_Closed(object? sender, EventArgs e)
+    {
+        _updates.Changed -= Updates_Changed;
+        Closed -= SettingsWindow_Closed;
+    }
+
+    private void RefreshUpdateUi()
+    {
+        UpdateCurrentVersionText.Text =
+            $"Текущая версия: {ProductInfo.ReleaseLabel} · сборка {ProductInfo.BuildDate}";
+
+        var busy = _updates.IsBusy;
+        UpdateStatusText.Text = _updates.StatusText;
+        CheckUpdatesButton.IsEnabled = !busy;
+        AutoUpdateCheckCheckBox.IsEnabled = !busy;
+        AutoUpdateInstallCheckBox.IsEnabled = !busy && _settings.AutoUpdateCheck;
+
+        var available = _updates.AvailableRelease;
+        InstallUpdateButton.Visibility = available != null && !busy ? Visibility.Visible : Visibility.Collapsed;
+        if (available != null)
+        {
+            InstallUpdateButton.Content = $"Установить {available.Version}";
+            InstallUpdateButton.ToolTip =
+                $"Скачать установщик VPrint Router {available.Version} от {available.PublishedText}, " +
+                "проверить контрольную сумму и запустить обновление с сохранением настроек";
+        }
+
+        RollbackUpdateButton.IsEnabled = !busy;
+        RollbackUpdateButton.Content = _updates.RollbackButtonText;
+        var rollbackHint = _updates.RollbackVersionHint;
+        RollbackUpdateButton.ToolTip = rollbackHint != null
+            ? $"Заменить версию {ProductInfo.Version} версией {rollbackHint} с сохранением настроек и параметров"
+            : "Заменить текущую версию предыдущей с сохранением настроек и параметров";
+
+        if (busy)
+        {
+            UpdateProgressBar.Visibility = Visibility.Visible;
+            var progress = _updates.Progress;
+            UpdateProgressBar.IsIndeterminate = _updates.ProgressIndeterminate || !progress.HasValue;
+            UpdateProgressBar.Value = progress ?? 0;
+        }
+        else
+        {
+            UpdateProgressBar.Visibility = Visibility.Collapsed;
+            UpdateProgressBar.IsIndeterminate = false;
+            UpdateProgressBar.Value = 0;
+        }
+    }
+
+    private void AutoUpdateCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        var enabled = AutoUpdateCheckCheckBox.IsChecked == true;
+        AutoUpdateInstallCheckBox.IsEnabled = enabled && !_updates.IsBusy;
+        if (_settings.AutoUpdateCheck == enabled)
+        {
+            return;
+        }
+
+        _settings.AutoUpdateCheck = enabled;
+        AppLog.Info($"Automatic update check set to {enabled}.");
+        SaveAndNotify();
+    }
+
+    private void AutoUpdateInstall_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        var enabled = AutoUpdateInstallCheckBox.IsChecked == true;
+        if (_settings.AutoUpdateInstall == enabled)
+        {
+            return;
+        }
+
+        _settings.AutoUpdateInstall = enabled;
+        AppLog.Info($"Automatic update install set to {enabled}.");
+        SaveAndNotify();
+    }
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updates.IsBusy)
+        {
+            return;
+        }
+        try
+        {
+            await _updates.CheckAsync(manual: true);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Manual update check failed: " + ex.Message);
+        }
+    }
+
+    private async void InstallUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updates.IsBusy || _updates.AvailableRelease is not { } release)
+        {
+            return;
+        }
+
+        var block = _updateInstallBlockReason?.Invoke();
+        if (!string.IsNullOrWhiteSpace(block))
+        {
+            _updates.ReportLaunchBlocked(block);
+            return;
+        }
+
+        var confirm = new ConfirmWindow(
+            "Установка обновления",
+            $"VPrint Router {release.Version}",
+            $"Установить версию {release.Version} от {release.PublishedText}? " +
+            "Установщик закроет VPrint Router, заменит программу и запустит новую версию. " +
+            "Настройки, выбранные принтеры и их отображаемые имена сохранятся. Windows запросит права администратора.",
+            "Установить")
+        {
+            Owner = this
+        };
+        if (confirm.ShowDialog() != true)
+        {
+            return;
+        }
+
+        PreparedUpdate? prepared;
+        try
+        {
+            prepared = await _updates.PrepareUpdateAsync(release, automatic: false);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Manual update preparation failed: " + ex.Message);
+            return;
+        }
+        if (prepared == null)
+        {
+            return;
+        }
+
+        block = _updateInstallBlockReason?.Invoke();
+        if (!string.IsNullOrWhiteSpace(block))
+        {
+            _updates.ReportLaunchBlocked(block);
+            return;
+        }
+
+        UpdateInstallRequested?.Invoke(this, new UpdateLaunchEventArgs(prepared, isRollback: false));
+    }
+
+    private async void RollbackUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updates.IsBusy)
+        {
+            return;
+        }
+
+        var block = _updateInstallBlockReason?.Invoke();
+        if (!string.IsNullOrWhiteSpace(block))
+        {
+            _updates.ReportLaunchBlocked(block);
+            return;
+        }
+
+        var targetHint = _updates.RollbackVersionHint;
+        var targetText = string.IsNullOrEmpty(targetHint) ? "предыдущую версию" : $"версию {targetHint}";
+        var confirm = new ConfirmWindow(
+            "Откат обновления",
+            "Возврат к предыдущей версии",
+            $"Заменить текущую версию {ProductInfo.Version} на {targetText}? " +
+            "Настройки, выбранные принтеры и их отображаемые имена сохранятся. " +
+            "После отката автоматическая установка версии " + ProductInfo.Version +
+            " будет отключена — установить её снова можно вручную. Windows запросит права администратора.",
+            "Откатить")
+        {
+            Owner = this
+        };
+        if (confirm.ShowDialog() != true)
+        {
+            return;
+        }
+
+        PreparedUpdate? prepared;
+        try
+        {
+            prepared = await _updates.PrepareRollbackAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Rollback preparation failed: " + ex.Message);
+            return;
+        }
+        if (prepared == null)
+        {
+            return;
+        }
+
+        block = _updateInstallBlockReason?.Invoke();
+        if (!string.IsNullOrWhiteSpace(block))
+        {
+            _updates.ReportLaunchBlocked(block);
+            return;
+        }
+
+        UpdateInstallRequested?.Invoke(this, new UpdateLaunchEventArgs(prepared, isRollback: true));
+    }
+
     private void RefreshPrinters_Click(object sender, RoutedEventArgs e)
     {
         if (!_loading)
         {
-            RefreshPrinters();
+            RefreshPrinters(manual: true);
         }
     }
 
@@ -868,6 +1156,11 @@ public partial class SettingsWindow : Window
         {
             e.Handled = true;
             Close();
+        }
+        else if (e.Key == Key.F5 && !_loading)
+        {
+            e.Handled = true;
+            RefreshPrinters(manual: true);
         }
     }
 }

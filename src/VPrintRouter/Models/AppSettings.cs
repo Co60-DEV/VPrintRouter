@@ -32,6 +32,10 @@ public sealed class AppSettings
     /// An empty list means no printers are selected.</summary>
     public List<string>? VisiblePrinters { get; set; }
 
+    /// <summary>Custom display names keyed by the real Windows printer name.
+    /// Empty or missing entries mean the Windows printer name is shown.</summary>
+    public Dictionary<string, string> PrinterDisplayNames { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public int RenderDpi { get; set; } = 200;
 
     /// <summary>Default paper size of the virtual printer (key from PrintSettingsCatalog).</summary>
@@ -47,6 +51,12 @@ public sealed class AppSettings
     /// to the virtual printer. Print settings are taken from the source job and
     /// forwarded to the destination printer.</summary>
     public bool PassThroughPrintSettings { get; set; }
+
+    /// <summary>Check GitHub releases for a newer version on startup and periodically.</summary>
+    public bool AutoUpdateCheck { get; set; } = true;
+
+    /// <summary>When a newer release is found, download, verify and install it automatically.</summary>
+    public bool AutoUpdateInstall { get; set; } = true;
 }
 
 public static class SettingsService
@@ -81,6 +91,7 @@ public static class SettingsService
             settings.PaperOrientation = PrintSettingsCatalog.NormalizeOrientation(settings.PaperOrientation);
             settings.DuplexMode = PrintSettingsCatalog.NormalizeDuplex(settings.DuplexMode);
             settings.VisiblePrinters = NormalizePrinterList(settings.VisiblePrinters);
+            settings.PrinterDisplayNames = Services.PrinterNames.Normalize(settings.PrinterDisplayNames);
             return settings;
         }
         catch (Exception ex)
@@ -118,6 +129,7 @@ public static class SettingsService
         try
         {
             Directory.CreateDirectory(Folder);
+            settings.PrinterDisplayNames = Services.PrinterNames.Normalize(settings.PrinterDisplayNames);
             var tempFile = SettingsFile + ".tmp";
             File.WriteAllText(tempFile, JsonSerializer.Serialize(settings, JsonOptions));
             File.Move(tempFile, SettingsFile, true);
