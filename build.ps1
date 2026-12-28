@@ -67,7 +67,7 @@ function Invoke-NativeBuild {
     if (Test-Path $outDll) { Remove-Item $outDll -Force }
     $cmdFile = Join-Path $objDir 'build_monitor.cmd'
     $optFlag = if ($Configuration -eq 'Debug') { '/Od /Zi' } else { '/O2' }
-    $cl = "cl /nologo $optFlag /MT /W4 /EHsc /std:c++17 /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /D_WIN32_WINNT=0x0A00 /LD `"$src`" /Fo:`"$objDir\VPrintMon.obj`" /Fe:`"$outDll`" /link /DEF:`"$def`" /IMPLIB:`"$objDir\VPrintMon.lib`" /SUBSYSTEM:WINDOWS advapi32.lib"
+    $cl = "cl /nologo $optFlag /MT /W4 /EHsc /std:c++17 /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /D_WIN32_WINNT=0x0A00 /LD `"$src`" /Fo:`"$objDir\VPrintMon.obj`" /Fe:`"$outDll`" /link /DEF:`"$def`" /IMPLIB:`"$objDir\VPrintMon.lib`" /SUBSYSTEM:WINDOWS advapi32.lib winspool.lib"
     $lines = @(
         '@echo off',
         "call `"$vcvars`" >nul",

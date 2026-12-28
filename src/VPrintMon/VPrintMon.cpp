@@ -501,6 +501,31 @@ BOOL WINAPI ReadPortProc(HANDLE /*hPort*/, LPBYTE /*buffer*/, DWORD /*bufferSize
     return FALSE;
 }
 
+// Tell the spooler that the job has really been sent (to the VPrint Router
+// queue).  Without this acknowledgement jobs stay in the Windows print queue
+// with the "Complete" status forever.
+void MarkJobSentToPrinter(const std::wstring& printerName, DWORD jobId)
+{
+    if (printerName.empty() || jobId == 0) {
+        return;
+    }
+
+    HANDLE printer = nullptr;
+    if (!::OpenPrinterW(const_cast<LPWSTR>(printerName.c_str()), &printer, nullptr)) {
+        LogLine(L"MarkJobSentToPrinter: OpenPrinter '%ls' failed for job=%lu (error=%lu)",
+            printerName.c_str(), jobId, ::GetLastError());
+        return;
+    }
+
+    if (::SetJobW(printer, jobId, 0, nullptr, JOB_CONTROL_SENT_TO_PRINTER)) {
+        LogLine(L"MarkJobSentToPrinter: job=%lu completed in spooler", jobId);
+    } else {
+        LogLine(L"MarkJobSentToPrinter: SetJob(SENT_TO_PRINTER) failed for job=%lu (error=%lu)",
+            jobId, ::GetLastError());
+    }
+    ::ClosePrinter(printer);
+}
+
 BOOL WINAPI EndDocPortProc(HANDLE hPort)
 {
     if (!IsValidHandle(hPort)) {
@@ -576,8 +601,14 @@ BOOL WINAPI EndDocPortProc(HANDLE hPort)
 
     LogLine(L"EndDocPort: job=%lu committed (%llu bytes) -> '%ls'",
         port->jobId, port->bytesWritten, port->jobPath.c_str());
+    const std::wstring printerName = port->printerName;
+    const DWORD jobId = port->jobId;
     ClearJobLocked(port, false);
     ::LeaveCriticalSection(&port->cs);
+
+    // Signal end-of-job only after EndDocPort has finished writing the job;
+    // the spooler removes the job from the Windows print queue on success.
+    MarkJobSentToPrinter(printerName, jobId);
     return TRUE;
 }
 
