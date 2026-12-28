@@ -648,30 +648,32 @@ public static class JobRenderService
 
                         var widthPx = size.Width / 96.0 * dpi;
                         var heightPx = size.Height / 96.0 * dpi;
-                        var cap = 5200.0 / Math.Max(widthPx, heightPx);
-                        if (cap < 1.0)
-                        {
-                            widthPx *= cap;
-                            heightPx *= cap;
-                        }
+                        var cap = Math.Min(1.0, 5200.0 / Math.Max(widthPx, heightPx));
+                        widthPx *= cap;
+                        heightPx *= cap;
 
                         var targetWidth = (int)Math.Max(1, Math.Round(widthPx));
                         var targetHeight = (int)Math.Max(1, Math.Round(heightPx));
-                        var pixelWidth = (double)targetWidth;
-                        var pixelHeight = (double)targetHeight;
+
+                        // RenderTargetBitmap draws in device-independent pixels (1/96 inch)
+                        // scaled by its DPI. A visual sized to targetWidth x targetHeight DIPs
+                        // would be zoomed by dpi/96 and cropped at dpi > 96, so the drawing
+                        // surface must be the target bitmap size converted back to DIPs.
+                        var renderWidth = targetWidth * 96.0 / dpi;
+                        var renderHeight = targetHeight * 96.0 / dpi;
 
                         var visual = new WpfDrawingVisual();
                         using (var context = visual.RenderOpen())
                         {
                             context.DrawRectangle(
-                                WpfBrushes.White, null, new WpfRect(0, 0, pixelWidth, pixelHeight));
+                                WpfBrushes.White, null, new WpfRect(0, 0, renderWidth, renderHeight));
                             var brush = new WpfVisualBrush(page.Visual)
                             {
                                 Stretch = WpfStretch.Fill,
                                 ViewboxUnits = WpfBrushMappingMode.Absolute,
                                 Viewbox = new WpfRect(0, 0, size.Width, size.Height)
                             };
-                            context.DrawRectangle(brush, null, new WpfRect(0, 0, pixelWidth, pixelHeight));
+                            context.DrawRectangle(brush, null, new WpfRect(0, 0, renderWidth, renderHeight));
                         }
 
                         var bitmap = new WpfRenderTargetBitmap(

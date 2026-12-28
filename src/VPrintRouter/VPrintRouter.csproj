@@ -13,8 +13,8 @@
     <RootNamespace>VPrintRouter</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.3.0</Version>
-    <InformationalVersion>1.3.0-community</InformationalVersion>
+    <Version>1.3.1</Version>
+    <InformationalVersion>1.3.1-community</InformationalVersion>
     <Authors>Николай Николаевич К. (Cobalt60)</Authors>
     <Company>Николай Николаевич К. (Cobalt60)</Company>
     <Copyright>© Николай Николаевич К. (Cobalt60)</Copyright>
