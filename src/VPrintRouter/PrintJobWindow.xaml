@@ -79,7 +79,7 @@
                     <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center">
                         <TextBlock Text="Перенаправление печати" FontSize="19" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextBrush}" />
-                        <TextBlock Text="Выберите принтер для задания" FontSize="12.5"
+                        <TextBlock x:Name="HeaderSubtitleText" Text="Выберите принтер для задания" FontSize="12.5"
                                    Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" />
                     </StackPanel>
 
@@ -123,7 +123,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock Grid.Column="0" Text="Enter — печать   ·   Esc — отмена" FontSize="11.5"
+                    <TextBlock x:Name="ShortcutHintText" Grid.Column="0" Text="Enter — печать   ·   Esc — отмена" FontSize="11.5"
                                Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
 
                     <Button x:Name="RefreshButton" Grid.Column="1" Style="{StaticResource GhostButton}" HorizontalAlignment="Right"

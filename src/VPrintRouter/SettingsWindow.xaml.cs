@@ -260,6 +260,26 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void PreviewMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        try
+        {
+            AppLog.Info("Chooser menu preview opened from settings.");
+            var preview = PrintJobWindow.CreatePreview(_settings);
+            preview.Owner = this;
+            preview.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn($"Could not open chooser menu preview: {ex.Message}");
+        }
+    }
+
     private void RefreshPrinters(bool manual = false)
     {
         List<PrinterInfo> items;

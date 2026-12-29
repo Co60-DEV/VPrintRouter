@@ -31,6 +31,7 @@ public partial class PrintJobWindow : Window
     private readonly JobEntry _job;
     private readonly AppSettings _settings;
     private readonly DispatcherTimer _autoPrintTimer;
+    private readonly bool _previewMode;
     private List<PrinterInfo> _printers = new();
     private string? _defaultPrinterName;
     private int _autoPrintTotal;
@@ -45,9 +46,20 @@ public partial class PrintJobWindow : Window
     public event EventHandler<PrintRequestedEventArgs>? PrintRequested;
 
     public PrintJobWindow(JobEntry job, int remaining, AppSettings settings)
+        : this(job, remaining, settings, previewMode: false)
+    {
+    }
+
+    /// <summary>Creates a non-printing demo of the chooser with the printers currently
+    /// configured in the settings; used by the "Предпросмотр меню" button in settings.</summary>
+    public static PrintJobWindow CreatePreview(AppSettings settings) =>
+        new(CreatePreviewJob(), 0, settings, previewMode: true);
+
+    private PrintJobWindow(JobEntry job, int remaining, AppSettings settings, bool previewMode)
     {
         _job = job;
         _settings = settings;
+        _previewMode = previewMode;
         InitializeComponent();
 
         _autoPrintTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -59,7 +71,17 @@ public partial class PrintJobWindow : Window
         UpdateDocumentInfo();
         DeveloperVersionText.Text = ProductInfo.FullVersion;
 
-        if (remaining > 0)
+        if (_previewMode)
+        {
+            Title = "VPrint Router — предпросмотр меню";
+            HeaderSubtitleText.Text = "Демонстрация окна выбора принтера";
+            ShortcutHintText.Text = "Предпросмотр · задание не отправляется на печать";
+            QueueBadge.Visibility = Visibility.Visible;
+            QueueBadgeText.Text = "Предпросмотр";
+            CancelButton.Content = "Закрыть";
+            PrintButton.ToolTip = "Предпросмотр: кнопка показывает, как выглядит печать; задание не отправляется";
+        }
+        else if (remaining > 0)
         {
             QueueBadge.Visibility = Visibility.Visible;
             QueueBadgeText.Text = $"В очереди ещё: {remaining}";
@@ -68,6 +90,36 @@ public partial class PrintJobWindow : Window
         Loaded += OnLoaded;
         Closing += OnClosing;
         RefreshPrinters(preserveCountdown: false);
+    }
+
+    /// <summary>Sample job shown in the chooser preview (not a real queued job).</summary>
+    private static JobEntry CreatePreviewJob()
+    {
+        var metadata = new JobMetadata
+        {
+            JobId = 0,
+            DocumentName = "Пример задания.pdf",
+            PrinterName = "Virtual Print Router",
+            CreatedUtc = DateTimeOffset.Now
+        };
+        var options = new JobPrintOptions
+        {
+            PaperKeyword = "ISOA4",
+            PaperName = "A4",
+            PaperWidthMicrons = 210000,
+            PaperHeightMicrons = 297000,
+            Landscape = false,
+            Duplex = JobDuplexMode.TwoSidedLongEdge,
+            Copies = 2,
+            OutputColor = "Grayscale"
+        };
+        return new JobEntry
+        {
+            JobPath = string.Empty,
+            MetaPath = string.Empty,
+            Metadata = metadata,
+            Job = new JobInfo(3, 254 * 1024, options)
+        };
     }
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
@@ -235,6 +287,13 @@ public partial class PrintJobWindow : Window
 
     private void UpdateAutoPrintForSelection(bool preserveRunningCountdown)
     {
+        if (_previewMode)
+        {
+            // Preview shows a static countdown panel (no timer, nothing is printed).
+            UpdatePreviewCountdown();
+            return;
+        }
+
         if (_busy || _autoPrintDisabled || !_settings.AutoPrintEnabled || _defaultPrinterName == null)
         {
             StopCountdown();
@@ -260,8 +319,38 @@ public partial class PrintJobWindow : Window
         StartCountdown();
     }
 
+    /// <summary>Static countdown preview: shown for the default printer when auto-print is on,
+    /// hidden when another printer is selected. No timer runs in preview mode.</summary>
+    private void UpdatePreviewCountdown()
+    {
+        var selected = PrinterList.SelectedItem as PrinterInfo;
+        var defaultSelected = selected != null && _defaultPrinterName != null &&
+                              string.Equals(selected.Name, _defaultPrinterName, StringComparison.OrdinalIgnoreCase);
+        if (!_settings.AutoPrintEnabled || !defaultSelected)
+        {
+            CountdownPanel.Visibility = Visibility.Collapsed;
+            CountdownProgress.Value = 0;
+            return;
+        }
+
+        var total = Math.Clamp(
+            _settings.AutoPrintSeconds, AppSettings.MinAutoPrintSeconds, AppSettings.MaxAutoPrintSeconds);
+        var defaultPrinter = FindPrinter(_defaultPrinterName!);
+        var displayName = defaultPrinter?.DisplayName ?? PrinterNames.Resolve(_settings, _defaultPrinterName!);
+        CountdownText.Text = $"Автопечать на «{displayName}»: выберите другой принтер, чтобы остановить";
+        CountdownText.ToolTip = CountdownText.Text;
+        CountdownSecondsText.Text = $"{total} с";
+        CountdownProgress.Value = 1;
+        CountdownPanel.Visibility = Visibility.Visible;
+    }
+
     private void StartCountdown()
     {
+        if (_previewMode)
+        {
+            UpdatePreviewCountdown();
+            return;
+        }
         if (_defaultPrinterName == null || !_settings.AutoPrintEnabled)
         {
             StopCountdown();
@@ -300,6 +389,11 @@ public partial class PrintJobWindow : Window
 
     private void AutoPrintTimer_Tick(object? sender, EventArgs e)
     {
+        if (_previewMode)
+        {
+            _autoPrintTimer.Stop();
+            return;
+        }
         if (_busy || _autoPrintDisabled || !_settings.AutoPrintEnabled)
         {
             StopCountdown();
@@ -335,6 +429,12 @@ public partial class PrintJobWindow : Window
 
     private void TriggerPrint(bool automatic = false)
     {
+        if (_previewMode)
+        {
+            // Never raise PrintRequested from the demo: just remind that this is a preview.
+            ShortcutHintText.Text = "Это предпросмотр — задание не отправляется на печать";
+            return;
+        }
         if (_busy)
         {
             return;
@@ -389,7 +489,14 @@ public partial class PrintJobWindow : Window
         PrinterNames.Apply(_printers, _settings);
         if (CountdownPanel.Visibility == Visibility.Visible)
         {
-            UpdateCountdownVisuals();
+            if (_previewMode)
+            {
+                UpdatePreviewCountdown();
+            }
+            else
+            {
+                UpdateCountdownVisuals();
+            }
         }
         if (_busy && PrinterList.SelectedItem is PrinterInfo selected)
         {
