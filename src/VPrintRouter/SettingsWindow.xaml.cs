@@ -64,7 +64,8 @@ public partial class SettingsWindow : Window
         var seconds = Math.Clamp(
             settings.AutoPrintSeconds, AppSettings.MinAutoPrintSeconds, AppSettings.MaxAutoPrintSeconds);
         _settings.AutoPrintSeconds = seconds;
-        SelectSeconds(seconds);
+        AutoPrintSecondsSlider.Value = seconds;
+        UpdateAutoPrintSecondsValueText(seconds);
         AutoPrintEnabledCheckBox.IsChecked = settings.AutoPrintEnabled;
         TimeoutPanel.IsEnabled = settings.AutoPrintEnabled;
 
@@ -252,12 +253,11 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void SelectSeconds(int seconds)
+    private void UpdateAutoPrintSecondsValueText(int seconds)
     {
-        foreach (var radio in new[] { Timeout10, Timeout11, Timeout12, Timeout13, Timeout14, Timeout15 })
-        {
-            radio.IsChecked = int.TryParse(radio.Tag?.ToString(), out var value) && value == seconds;
-        }
+        AutoPrintSecondsValueText.Text = $"{seconds} с";
+        AutoPrintSecondsSlider.ToolTip =
+            $"Время ожидания перед автопечатью на принтер по умолчанию: {seconds} с (диапазон от 2 до 30 секунд).";
     }
 
     private void PreviewMenu_Click(object sender, RoutedEventArgs e)
@@ -560,24 +560,30 @@ public partial class SettingsWindow : Window
         SaveAndNotify();
     }
 
-    private void Timeout_Checked(object sender, RoutedEventArgs e)
+    private void AutoPrintSecondsSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
+        if (AutoPrintSecondsValueText == null)
+        {
+            return;
+        }
+
+        var seconds = (int)Math.Round(e.NewValue);
+        seconds = Math.Clamp(seconds, AppSettings.MinAutoPrintSeconds, AppSettings.MaxAutoPrintSeconds);
+        UpdateAutoPrintSecondsValueText(seconds);
         if (_loading)
         {
             return;
         }
 
-        if (sender is RadioButton radio && int.TryParse(radio.Tag?.ToString(), out var seconds))
+        if (_settings.AutoPrintSeconds == seconds)
         {
-            seconds = Math.Clamp(seconds, AppSettings.MinAutoPrintSeconds, AppSettings.MaxAutoPrintSeconds);
-            if (_settings.AutoPrintSeconds != seconds)
-            {
-                _settings.AutoPrintSeconds = seconds;
-                AppLog.Info($"Auto-print timeout set to {seconds} s.");
-            }
-            UpdateTimeoutSummary();
-            SaveAndNotify();
+            return;
         }
+
+        _settings.AutoPrintSeconds = seconds;
+        AppLog.Info($"Auto-print timeout set to {seconds} s.");
+        UpdateTimeoutSummary();
+        SaveAndNotify();
     }
 
     private void Theme_Checked(object sender, RoutedEventArgs e)

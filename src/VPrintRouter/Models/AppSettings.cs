@@ -5,8 +5,8 @@ namespace VPrintRouter.Models;
 
 public sealed class AppSettings
 {
-    public const int MinAutoPrintSeconds = 10;
-    public const int MaxAutoPrintSeconds = 15;
+    public const int MinAutoPrintSeconds = 2;
+    public const int MaxAutoPrintSeconds = 30;
     public const int DefaultAutoPrintSeconds = 12;
 
     /// <summary>Printer used for the countdown auto-print and preselected in the chooser.</summary>
