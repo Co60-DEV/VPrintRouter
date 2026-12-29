@@ -5,9 +5,9 @@ namespace VPrintRouter.Shared;
 public static class ProductInfo
 {
     public const string Name = "VPrint Router";
-    public const string Version = "1.4.0";
+    public const string Version = "1.4.1";
     public const string Edition = "Community";
-    public const string BuildDate = "2026-12-28";
+    public const string BuildDate = "2026-12-29";
 
     public const string ReleaseLabel = Version + " " + Edition;
     public const string ShortVersion = "Версия " + ReleaseLabel;

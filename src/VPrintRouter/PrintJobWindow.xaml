@@ -342,7 +342,7 @@
                                        Foreground="{DynamicResource TextBrush}"
                                        AutomationProperties.AutomationId="DeveloperNameText" />
                             <TextBlock x:Name="DeveloperVersionText"
-                                       Text="Версия 1.4.0 Community · сборка 2026-12-28"
+                                       Text="Версия 1.4.1 Community · сборка 2026-12-29"
                                        FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"
                                        ToolTip="Версия и сборка выпуска"
                                        AutomationProperties.AutomationId="DeveloperVersionText" />

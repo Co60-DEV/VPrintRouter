@@ -4,11 +4,11 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?logo=windows&logoColor=white" alt="Windows 10 / 11 x64">
-  <img src="https://img.shields.io/badge/версия-1.4.0%20Community-6366F1" alt="Версия 1.4.0 Community">
+  <img src="https://img.shields.io/badge/версия-1.4.1%20Community-6366F1" alt="Версия 1.4.1 Community">
   <img src="https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet&logoColor=white" alt=".NET 8">
   <img src="https://img.shields.io/badge/C%2B%2B-x64-00599C?logo=cplusplus&logoColor=white" alt="C++ x64">
   <img src="https://img.shields.io/badge/интерфейс-русский-22D3EE" alt="Русский интерфейс">
-  <img src="https://img.shields.io/badge/сборка-2026--12--28-64748B" alt="Дата сборки 2026-12-28">
+  <img src="https://img.shields.io/badge/сборка-2026--12--29-64748B" alt="Дата сборки 2026-12-29">
 </p>
 
 <p align="center">
@@ -210,11 +210,11 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Setup
 ## Документация
 
 - 📘 [Полное руководство пользователя](docs/USER_GUIDE.md) — установка, использование, настройки, файлы и журналы, реестр, удаление, сборка, диагностика.
-- ✅ [Журнал проверок 1.4.0](docs/VERIFICATION.md) — что и как проверялось, включая отображаемые имена, подсказки, обновление и откат.
-- 📝 [История изменений](docs/CHANGELOG.md) — новые возможности и исправления версий 1.4.0, 1.3.1, 1.3.0, 1.2.0, 1.1.0.
+- ✅ [Журнал проверок 1.4.1](docs/VERIFICATION.md) — что и как проверялось, включая отображаемые имена, подсказки, обновление и откат.
+- 📝 [История изменений](docs/CHANGELOG.md) — новые возможности и исправления версий 1.4.1, 1.4.0, 1.3.1, 1.3.0, 1.2.0, 1.1.0.
 
 ## Разработчик
 
 - **Николай Николаевич К. (Cobalt60)**
-- **VPrint Router 1.4.0 Community**, сборка от 2026-12-28
+- **VPrint Router 1.4.1 Community**, сборка от 2026-12-29
 - Сайт разработчика: [www.co60.ru](https://www.co60.ru)
