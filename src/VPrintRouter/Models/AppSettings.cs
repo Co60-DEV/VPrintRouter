@@ -52,6 +52,10 @@ public sealed class AppSettings
     /// forwarded to the destination printer.</summary>
     public bool PassThroughPrintSettings { get; set; }
 
+    /// <summary>When a job's page size differs from A4, force A4 paper on the target
+    /// printer and align the scaled content to the top edge of the sheet.</summary>
+    public bool ForceA4ForNonA4Jobs { get; set; }
+
     /// <summary>Check GitHub releases for a newer version on startup and periodically.</summary>
     public bool AutoUpdateCheck { get; set; } = true;
 

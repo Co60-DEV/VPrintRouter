@@ -45,6 +45,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Height="4" CornerRadius="18,18,0,0">
@@ -136,7 +137,40 @@
                     </Button>
                 </Grid>
 
-                <Grid Grid.Row="4" Margin="24,0,24,0" Height="270">
+                <!-- Quick duplex toggle for this job -->
+                <Border x:Name="DuplexPanel" Grid.Row="4" Margin="24,0,24,10"
+                        Background="{DynamicResource HeaderPanelBg}"
+                        BorderBrush="{DynamicResource HeaderPanelBorder}" BorderThickness="1"
+                        CornerRadius="11" Padding="11,7"
+                        AutomationProperties.AutomationId="DuplexPanel">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Двусторонняя печать:" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+                        <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <RadioButton x:Name="DuplexAsJobRadio" Style="{StaticResource CompactPillRadioButton}"
+                                         Content="Как в задании" GroupName="JobDuplex"
+                                         Checked="DuplexMode_Checked" Margin="0,0,6,0"
+                                         AutomationProperties.AutomationId="DuplexAsJobRadio" />
+                            <RadioButton x:Name="DuplexOneSidedRadio" Style="{StaticResource CompactPillRadioButton}"
+                                         Content="Односторонняя" GroupName="JobDuplex"
+                                         Checked="DuplexMode_Checked" Margin="0,0,6,0"
+                                         ToolTip="Напечатать задание на одной стороне листа."
+                                         AutomationProperties.AutomationId="DuplexOneSidedRadio" />
+                            <RadioButton x:Name="DuplexLongEdgeRadio" Style="{StaticResource CompactPillRadioButton}"
+                                         Content="Двусторонняя: длинный край" GroupName="JobDuplex"
+                                         Checked="DuplexMode_Checked"
+                                         ToolTip="Напечатать задание на двух сторонах листа, переплёт по длинному краю. Если принтер не поддерживает двустороннюю печать, задание будет напечатано односторонним."
+                                         AutomationProperties.AutomationId="DuplexLongEdgeRadio" />
+                        </WrapPanel>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="5" Margin="24,0,24,0" Height="270">
                     <ListBox x:Name="PrinterList" Background="Transparent" BorderThickness="0"
                              ItemContainerStyle="{StaticResource PrinterListItemStyle}"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -255,7 +289,7 @@
                     </Border>
                 </Grid>
 
-                <Border x:Name="CountdownPanel" Grid.Row="5" Visibility="Collapsed" Margin="24,12,24,0"
+                <Border x:Name="CountdownPanel" Grid.Row="6" Visibility="Collapsed" Margin="24,12,24,0"
                         Background="{DynamicResource CountdownBg}" BorderBrush="{DynamicResource CountdownBorder}"
                         BorderThickness="1" CornerRadius="11" Padding="14,10"
                         AutomationProperties.AutomationId="CountdownPanel">
@@ -283,14 +317,14 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="ErrorPanel" Grid.Row="6" Visibility="Collapsed" Margin="24,12,24,0"
+                <Border x:Name="ErrorPanel" Grid.Row="7" Visibility="Collapsed" Margin="24,12,24,0"
                         Background="{DynamicResource ErrorBg}" BorderBrush="{DynamicResource ErrorBorder}" BorderThickness="1" CornerRadius="10"
                         Padding="12,9">
                     <TextBlock x:Name="ErrorText" Foreground="{DynamicResource ErrorText}" FontSize="12.5" TextWrapping="Wrap" />
                 </Border>
 
                 <!-- Developer info block -->
-                <Border Grid.Row="7" Margin="24,12,24,0" Background="{DynamicResource HeaderPanelBg}"
+                <Border Grid.Row="8" Margin="24,12,24,0" Background="{DynamicResource HeaderPanelBg}"
                         BorderBrush="{DynamicResource HeaderPanelBorder}" BorderThickness="1"
                         CornerRadius="11" Padding="11,8">
                     <StackPanel Orientation="Horizontal">
@@ -325,7 +359,7 @@
                     </StackPanel>
                 </Border>
 
-                <Grid Grid.Row="8" Margin="24,12,24,20">
+                <Grid Grid.Row="9" Margin="24,12,24,20">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />

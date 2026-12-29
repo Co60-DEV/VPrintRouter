@@ -52,8 +52,9 @@ public sealed record JobPrintOptions
                           (ResolutionX is > 0 && ResolutionY is > 0) ||
                           !string.IsNullOrWhiteSpace(InputBin);
 
-    /// <summary>Short Russian summary for the job chooser and logs.</summary>
-    public string DescribeRu()
+    /// <summary>Short Russian summary for the job chooser and logs.
+    /// <paramref name="duplexOverride"/> replaces the job ticket's duplex mode when set.</summary>
+    public string DescribeRu(JobDuplexMode? duplexOverride = null)
     {
         var parts = new List<string>(5);
 
@@ -71,14 +72,10 @@ public sealed record JobPrintOptions
             parts.Add(Landscape.Value ? "альбомная" : "книжная");
         }
 
-        if (Duplex.HasValue)
+        var duplex = duplexOverride ?? Duplex;
+        if (duplex.HasValue)
         {
-            parts.Add(Duplex.Value switch
-            {
-                JobDuplexMode.TwoSidedLongEdge => "двусторонняя (длинный край)",
-                JobDuplexMode.TwoSidedShortEdge => "двусторонняя (короткий край)",
-                _ => "односторонняя"
-            });
+            parts.Add(GetDuplexDisplayName(duplex.Value));
         }
 
         if (Copies is > 1)
@@ -93,6 +90,13 @@ public sealed record JobPrintOptions
 
         return string.Join(" · ", parts);
     }
+
+    public static string GetDuplexDisplayName(JobDuplexMode mode) => mode switch
+    {
+        JobDuplexMode.TwoSidedLongEdge => "двусторонняя (длинный край)",
+        JobDuplexMode.TwoSidedShortEdge => "двусторонняя (короткий край)",
+        _ => "односторонняя"
+    };
 
     public bool IsMonochrome =>
         string.Equals(OutputColor, "Grayscale", StringComparison.OrdinalIgnoreCase) ||

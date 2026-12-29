@@ -102,6 +102,7 @@ public partial class SettingsWindow : Window
         DuplexLongEdge.IsChecked = duplex == PrintSettingsCatalog.TwoSidedLongEdge;
         DuplexShortEdge.IsChecked = duplex == PrintSettingsCatalog.TwoSidedShortEdge;
 
+        ForceA4ForNonA4JobsCheckBox.IsChecked = _settings.ForceA4ForNonA4Jobs;
         UpdatePaperSummary();
     }
 
@@ -145,6 +146,26 @@ public partial class SettingsWindow : Window
         {
             _ = ApplyPaperSettingsLoopAsync();
         }
+    }
+
+    private void ForceA4ForNonA4Jobs_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        var enabled = ForceA4ForNonA4JobsCheckBox.IsChecked == true;
+        if (_settings.ForceA4ForNonA4Jobs == enabled)
+        {
+            return;
+        }
+
+        _settings.ForceA4ForNonA4Jobs = enabled;
+        AppLog.Info(enabled
+            ? "Force A4 for non-A4 jobs enabled: target paper will be forced to A4 with top-edge alignment."
+            : "Force A4 for non-A4 jobs disabled: target paper follows the job sheet size.");
+        SaveAndNotify();
     }
 
     private void PaperSettings_Changed(object sender, RoutedEventArgs e)

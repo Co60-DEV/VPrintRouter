@@ -123,7 +123,9 @@ public static class JobRenderService
         string printerName,
         string documentName,
         int dpi,
-        JobPrintOptions? printOptions = null)
+        JobPrintOptions? printOptions = null,
+        JobDuplexMode? duplexOverride = null,
+        bool forceA4ForNonA4Jobs = false)
     {
         if (string.IsNullOrWhiteSpace(printerName))
         {
@@ -136,6 +138,16 @@ public static class JobRenderService
         {
             printOptions = TryReadPrintOptions(jobPath);
         }
+
+        if (duplexOverride.HasValue)
+        {
+            var jobDuplex = printOptions?.Duplex;
+            printOptions = (printOptions ?? new JobPrintOptions()) with { Duplex = duplexOverride.Value };
+            AppLog.Info(
+                $"Duplex override selected in the chooser: {duplexOverride.Value} " +
+                $"(job ticket: {jobDuplex?.ToString() ?? "not specified"}).");
+        }
+
         List<RenderedPage> pages;
 
         if (format == JobFormat.Pdf)
@@ -158,7 +170,7 @@ public static class JobRenderService
 
         try
         {
-            await Task.Run(() => SendToPrinter(pages, printerName, documentName, printOptions));
+            await Task.Run(() => SendToPrinter(pages, printerName, documentName, printOptions, forceA4ForNonA4Jobs));
         }
         finally
         {
@@ -725,7 +737,8 @@ public static class JobRenderService
         IReadOnlyList<RenderedPage> pages,
         string printerName,
         string documentName,
-        JobPrintOptions? printOptions)
+        JobPrintOptions? printOptions,
+        bool forceA4ForNonA4Jobs)
     {
         using var document = new PrintDocument();
         document.PrinterSettings.PrinterName = printerName;
@@ -746,10 +759,47 @@ public static class JobRenderService
             AppLog.Info($"Job print settings for '{printerName}': {printOptions.DescribeForLog()}.");
         }
 
+        // Decide per page whether the A4 override applies. A4 in portrait or landscape
+        // counts as A4; any other sheet size (A5, Letter, A3, custom, ...) triggers it.
+        var forceA4Pages = new bool[pages.Count];
+        if (forceA4ForNonA4Jobs)
+        {
+            var nonA4Count = 0;
+            for (var index = 0; index < pages.Count; index++)
+            {
+                var page = pages[index];
+                var widthInches = page.WidthInches;
+                var heightInches = page.HeightInches;
+                if (widthInches <= 0.01 || heightInches <= 0.01)
+                {
+                    widthInches = printOptions?.PaperWidthInches ?? widthInches;
+                    heightInches = printOptions?.PaperHeightInches ?? heightInches;
+                }
+                forceA4Pages[index] = widthInches > 0.01 && heightInches > 0.01 &&
+                                      !IsA4Dimensions(widthInches, heightInches);
+                if (forceA4Pages[index])
+                {
+                    nonA4Count++;
+                }
+            }
+            if (nonA4Count > 0)
+            {
+                AppLog.Info(
+                    $"Force A4 enabled for '{printerName}': {nonA4Count} of {pages.Count} page(s) differ from A4; " +
+                    "target paper will be A4 and the content will be aligned to the top edge.");
+            }
+            else
+            {
+                AppLog.Info($"Force A4 enabled for '{printerName}': all job pages are A4; paper is unchanged.");
+            }
+        }
+
         ApplyPrinterSettings(document, printerName, printOptions, forwardingLog);
 
         var pageIndex = 0;
-        ApplyPageLayout(document.DefaultPageSettings, pages[0], document.PrinterSettings, printOptions, forwardingLog);
+        ApplyPageLayout(
+            document.DefaultPageSettings, pages[0], document.PrinterSettings,
+            printOptions, forceA4Pages[0], forwardingLog);
 
         document.QueryPageSettings += (_, args) =>
         {
@@ -759,7 +809,9 @@ public static class JobRenderService
             {
                 pageIndex = 0;
             }
-            ApplyPageLayout(args.PageSettings, pages[pageIndex], document.PrinterSettings, printOptions, forwardingLog);
+            ApplyPageLayout(
+                args.PageSettings, pages[pageIndex], document.PrinterSettings,
+                printOptions, forceA4Pages[pageIndex], forwardingLog);
         };
 
         document.PrintPage += (_, args) =>
@@ -788,7 +840,11 @@ public static class JobRenderService
             var width = (float)(page.Image.Width * scale);
             var height = (float)(page.Image.Height * scale);
             var x = bounds.Left + (bounds.Width - width) / 2f;
-            var y = bounds.Top + (bounds.Height - height) / 2f;
+            // Forced non-A4 jobs are pinned to the top edge of the A4 sheet;
+            // regular jobs stay centered on the page.
+            var y = forceA4Pages[pageIndex]
+                ? bounds.Top
+                : bounds.Top + (bounds.Height - height) / 2f;
             graphics.DrawImage(page.Image, new RectangleF(x, y, width, height));
 
             pageIndex++;
@@ -920,6 +976,7 @@ public static class JobRenderService
         RenderedPage page,
         PrinterSettings printerSettings,
         JobPrintOptions? printOptions,
+        bool forceA4,
         ForwardingLog log)
     {
         var widthInches = page.WidthInches;
@@ -939,6 +996,29 @@ public static class JobRenderService
 
         if (widthInches <= 0.01 || heightInches <= 0.01)
         {
+            return;
+        }
+
+        if (forceA4)
+        {
+            var a4 = FindA4Paper(printerSettings);
+            if (a4 != null)
+            {
+                pageSettings.PaperSize = a4;
+                log.ReportForcedA4(widthInches, heightInches, a4);
+                return;
+            }
+
+            var fallback = FindClosestPaper(printerSettings, widthInches, heightInches);
+            if (fallback != null)
+            {
+                pageSettings.PaperSize = fallback;
+            }
+            log.WarnOnce(
+                "force-a4",
+                $"Paper force A4 fallback for '{log.PrinterName}': destination offers no A4 paper; " +
+                (fallback != null ? $"using '{fallback.PaperName}' instead. " : "its default paper is used. ") +
+                "The content is aligned to the top edge.");
             return;
         }
 
@@ -1173,6 +1253,59 @@ public static class JobRenderService
     private static string NormalizeToken(string value) =>
         new string(value.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
 
+    private const double A4ShortSideMm = 210.0;
+    private const double A4LongSideMm = 297.0;
+
+    /// <summary>True when the sheet is A4 (portrait or landscape) within a small driver tolerance.</summary>
+    private static bool IsA4Dimensions(double widthInches, double heightInches)
+    {
+        if (widthInches <= 0.01 || heightInches <= 0.01)
+        {
+            return false;
+        }
+
+        var shortMm = Math.Min(widthInches, heightInches) * 25.4;
+        var longMm = Math.Max(widthInches, heightInches) * 25.4;
+        return Math.Abs(shortMm - A4ShortSideMm) <= 2.0 &&
+               Math.Abs(longMm - A4LongSideMm) <= 3.0;
+    }
+
+    private static PaperSize? FindA4Paper(PrinterSettings printerSettings)
+    {
+        PaperSize? named = null;
+        PaperSize? sized = null;
+        try
+        {
+            foreach (PaperSize paper in printerSettings.PaperSizes)
+            {
+                if (paper.Width <= 0 || paper.Height <= 0)
+                {
+                    continue;
+                }
+                if (!IsA4Dimensions(paper.Width / 100.0, paper.Height / 100.0))
+                {
+                    continue;
+                }
+
+                sized ??= paper;
+                var name = (paper.PaperName ?? string.Empty).Trim();
+                if (name.Equals("A4", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("A4 ", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("A4(", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("A4-", StringComparison.OrdinalIgnoreCase))
+                {
+                    named ??= paper;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn($"Could not read paper sizes: {ex.Message}");
+        }
+
+        return named ?? sized;
+    }
+
     private static PaperSize? FindClosestPaper(PrinterSettings printerSettings, double widthInches, double heightInches)
     {
         var targetShort = Math.Min(widthInches, heightInches) * 100.0;
@@ -1272,6 +1405,26 @@ public static class JobRenderService
                     $"Paper fallback for '{PrinterName}': requested {requested} ({targetShort:0.#} × {targetLong:0.#} мм), " +
                     $"destination offers '{paper.PaperName}' ({paperShort:0.#} × {paperLong:0.#} мм); the page will be scaled to fit.");
             }
+        }
+
+        public void ReportForcedA4(double widthInches, double heightInches, PaperSize paper)
+        {
+            var key = $"force-a4:{paper.RawKind}|{paper.Width}x{paper.Height}|{paper.PaperName}";
+            if (!_reported.Add(key))
+            {
+                return;
+            }
+
+            var targetShort = Math.Min(widthInches, heightInches) * 25.4;
+            var targetLong = Math.Max(widthInches, heightInches) * 25.4;
+            var paperShort = Math.Min(paper.Width, paper.Height) * 0.254;
+            var paperLong = Math.Max(paper.Width, paper.Height) * 0.254;
+            var jobPaper = !string.IsNullOrWhiteSpace(_options?.PaperName)
+                ? $"{_options!.PaperName} ({targetShort:0.#} × {targetLong:0.#} мм)"
+                : $"{targetShort:0.#} × {targetLong:0.#} мм";
+            AppLog.Info(
+                $"Paper forced to A4 for '{PrinterName}': job page {jobPaper} -> '{paper.PaperName}' " +
+                $"({paperShort:0.#} × {paperLong:0.#} мм); the content is scaled to fit and aligned to the top edge.");
         }
     }
 }

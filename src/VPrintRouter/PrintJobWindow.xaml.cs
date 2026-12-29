@@ -16,11 +16,13 @@ public sealed class PrintRequestedEventArgs : EventArgs
 {
     public PrinterInfo Printer { get; }
     public bool Automatic { get; }
+    public JobDuplexMode? DuplexOverride { get; }
 
-    public PrintRequestedEventArgs(PrinterInfo printer, bool automatic)
+    public PrintRequestedEventArgs(PrinterInfo printer, bool automatic, JobDuplexMode? duplexOverride = null)
     {
         Printer = printer;
         Automatic = automatic;
+        DuplexOverride = duplexOverride;
     }
 }
 
@@ -53,7 +55,8 @@ public partial class PrintJobWindow : Window
 
         DocumentNameText.Text = job.Metadata.SafeDocumentName;
         DocumentNameText.ToolTip = job.Metadata.SafeDocumentName;
-        DocumentInfoText.Text = BuildDocumentInfo(job);
+        DuplexAsJobRadio.IsChecked = true;
+        UpdateDocumentInfo();
         DeveloperVersionText.Text = ProductInfo.FullVersion;
 
         if (remaining > 0)
@@ -340,8 +343,44 @@ public partial class PrintJobWindow : Window
         {
             _autoPrintTimer.Stop();
             CountdownPanel.Visibility = Visibility.Collapsed;
-            PrintRequested?.Invoke(this, new PrintRequestedEventArgs(printer, automatic));
+            PrintRequested?.Invoke(this, new PrintRequestedEventArgs(printer, automatic, GetDuplexOverride()));
         }
+    }
+
+    /// <summary>Duplex mode chosen by the quick toggle; null means "as in the job".</summary>
+    private JobDuplexMode? GetDuplexOverride()
+    {
+        if (DuplexOneSidedRadio.IsChecked == true)
+        {
+            return JobDuplexMode.OneSided;
+        }
+        if (DuplexLongEdgeRadio.IsChecked == true)
+        {
+            return JobDuplexMode.TwoSidedLongEdge;
+        }
+        return null;
+    }
+
+    private void DuplexMode_Checked(object sender, RoutedEventArgs e)
+    {
+        if (DocumentInfoText == null)
+        {
+            return;
+        }
+        UpdateDocumentInfo();
+    }
+
+    private void UpdateDocumentInfo()
+    {
+        var duplexOverride = GetDuplexOverride();
+        var text = BuildDocumentInfo(_job, duplexOverride);
+        DocumentInfoText.Text = text;
+        DocumentInfoText.ToolTip = text;
+
+        var jobDuplex = _job.Job.PrintOptions?.Duplex;
+        DuplexAsJobRadio.ToolTip = jobDuplex.HasValue
+            ? $"Использовать режим из задания: {JobPrintOptions.GetDuplexDisplayName(jobDuplex.Value)}."
+            : "Использовать режим из задания (в задании он не указан — будет применён режим целевого принтера).";
     }
 
     /// <summary>Applies renamed display names from settings to the open printer list (tiles update in place).</summary>
@@ -376,6 +415,7 @@ public partial class PrintJobWindow : Window
         CancelButton.IsEnabled = !busy;
         CloseButton.IsEnabled = !busy;
         PrinterList.IsEnabled = !busy;
+        DuplexPanel.IsEnabled = !busy;
         UpdateButtons();
     }
 
@@ -509,10 +549,14 @@ public partial class PrintJobWindow : Window
         e.Handled = true;
     }
 
-    private static string BuildDocumentInfo(JobEntry job)
+    private static string BuildDocumentInfo(JobEntry job, JobDuplexMode? duplexOverride = null)
     {
         var info = $"{FormatPages(job.Job.PageCount)}  ·  {job.Job.FileSizeText}";
-        var options = job.Job.PrintOptions?.DescribeRu();
+        var options = job.Job.PrintOptions?.DescribeRu(duplexOverride);
+        if (string.IsNullOrWhiteSpace(options) && duplexOverride.HasValue)
+        {
+            options = JobPrintOptions.GetDuplexDisplayName(duplexOverride.Value);
+        }
         return string.IsNullOrWhiteSpace(options) ? info : $"{info}  ·  {options}";
     }
 

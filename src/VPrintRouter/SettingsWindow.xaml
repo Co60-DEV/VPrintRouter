@@ -561,7 +561,7 @@
 
                         <!-- Paper and duplex defaults -->
                         <TextBlock Text="БУМАГА И ДВУСТОРОННЯЯ ПЕЧАТЬ" Style="{StaticResource SectionLabel}" />
-                        <TextBlock Text="Размер бумаги, ориентация и двусторонняя печать по умолчанию для виртуального принтера «Virtual Print Router». При перенаправлении задания параметры печати из задания (формат, ориентация, двусторонняя печать, копии, цвет и др.) передаются целевому принтеру. Отметьте «Не менять формат и настройки печати», чтобы не применять значения ниже к виртуальному принтеру."
+                        <TextBlock Text="Размер бумаги, ориентация и двусторонняя печать по умолчанию для виртуального принтера «Virtual Print Router». При перенаправлении задания параметры печати из задания (формат, ориентация, двусторонняя печать, копии, цвет и др.) передаются целевому принтеру. Отметьте «Не менять формат и настройки печати», чтобы не применять значения ниже к виртуальному принтеру. Режим двусторонней печати для отдельного задания можно быстро переключить в окне выбора принтера."
                                    FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
                                    Margin="0,5,0,0" />
 
@@ -610,6 +610,13 @@
                                              AutomationProperties.AutomationId="DuplexShortEdge" />
                             </WrapPanel>
                         </StackPanel>
+
+                        <CheckBox x:Name="ForceA4ForNonA4JobsCheckBox" Style="{StaticResource ThemeCheckBox}"
+                                  Content="Задания другого формата печатать на A4 (прижать к верхнему краю)"
+                                  Margin="0,14,0,0"
+                                  Checked="ForceA4ForNonA4Jobs_Changed" Unchecked="ForceA4ForNonA4Jobs_Changed"
+                                  ToolTip="Если формат листа в задании отличается от A4 (A5, A3, Letter и т. п.), принудительно передать целевому принтеру бумагу A4. Содержимое масштабируется по листу A4 и прижимается к верхнему краю (по горизонтали — по центру); книжная или альбомная ориентация сохраняется. Если принтер не поддерживает A4, будет выбран ближайший доступный формат с предупреждением в журнале. На задания формата A4 опция не влияет."
+                                  AutomationProperties.AutomationId="ForceA4ForNonA4JobsCheckBox" />
                         <TextBlock x:Name="PaperSettingsStatusText" Style="{StaticResource HintText}" TextWrapping="Wrap"
                                    Margin="0,4,0,0" AutomationProperties.AutomationId="PaperSettingsStatusText" />
 

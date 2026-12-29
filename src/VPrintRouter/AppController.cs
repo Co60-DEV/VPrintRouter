@@ -137,7 +137,7 @@ public sealed class AppController : IDisposable
             $"DefaultPrinter='{_settings.DefaultPrinter ?? "(none)"}', AutoPrintEnabled={_settings.AutoPrintEnabled}, " +
             $"AutoPrintSeconds={_settings.AutoPrintSeconds}, Paper={_settings.PaperSize}, " +
             $"Orientation={_settings.PaperOrientation}, Duplex={_settings.DuplexMode}, " +
-            $"PassThroughPrintSettings={_settings.PassThroughPrintSettings}, VisiblePrinters=[{menuSelection}], " +
+            $"PassThroughPrintSettings={_settings.PassThroughPrintSettings}, ForceA4ForNonA4Jobs={_settings.ForceA4ForNonA4Jobs}, VisiblePrinters=[{menuSelection}], " +
             $"AutoUpdateCheck={_settings.AutoUpdateCheck}, AutoUpdateInstall={_settings.AutoUpdateInstall}");
         _ = Dispatcher.CurrentDispatcher.BeginInvoke(
             new Action(async () => await ScanQueueAsync()),
@@ -517,7 +517,8 @@ public sealed class AppController : IDisposable
         try
         {
             await JobRenderService.PrintAsync(
-                job.JobPath, printer.Name, job.Metadata.SafeDocumentName, _settings.RenderDpi, job.Job.PrintOptions);
+                job.JobPath, printer.Name, job.Metadata.SafeDocumentName, _settings.RenderDpi,
+                job.Job.PrintOptions, e.DuplexOverride, _settings.ForceA4ForNonA4Jobs);
 
             _settings.LastPrinter = printer.Name;
             SettingsService.Save(_settings);

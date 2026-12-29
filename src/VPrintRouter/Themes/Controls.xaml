@@ -267,6 +267,12 @@
         </Setter>
     </Style>
 
+    <Style x:Key="CompactPillRadioButton" TargetType="RadioButton" BasedOn="{StaticResource PillRadioButton}">
+        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+
     <Style x:Key="ThemeCardRadioButton" TargetType="RadioButton">
         <Setter Property="Background" Value="{DynamicResource SecondaryBg}" />
         <Setter Property="BorderBrush" Value="{DynamicResource SecondaryBorder}" />
